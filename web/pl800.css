@@ -1,0 +1,16 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/* PL800 multi-track loop player (PL800.ts): eight rows (a red screen and its flow channels in silk), the time, PLAY and LOOP; two wide */
+.pl800-mod { --rack-units: 2; display: flex; flex-direction: column; }
+.pl800-mod .pl8-rows { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 4px; padding: 4px 10px; }
+.pl800-mod .pl8-row { display: grid; grid-template-columns: 1fr 2.6em; align-items: center; gap: 6px; }
+.pl800-mod .pl8-scr { display: block; width: 100%; box-sizing: border-box; aspect-ratio: 12 / 1.4; cursor: pointer; }
+.pl800-mod .pl8-scr:hover, .pl800-mod .pl8-scr:focus-visible { outline: 1px solid rgba(255, 59, 47, 0.55); outline-offset: 1px; }
+.pl800-mod .pl8-ch { font: 700 0.52rem 'Helvetica Neue', Helvetica, Arial, sans-serif; color: var(--wbs-ink, #e6eaee); text-align: right; white-space: nowrap; }
+.pl800-mod .pl8-foot { display: flex; flex-direction: column; gap: 6px; padding: 6px 10px 4px; }
+.pl800-mod .pl8-time { display: block; width: 100%; box-sizing: border-box; aspect-ratio: 10 / 1.4; }
+.pl800-mod .pl8-keys { display: grid; grid-template-columns: 3fr 2fr; gap: 6px; }
+.pl800-mod .pl8-play, .pl800-mod .pl8-loop { height: calc(var(--wbs-row, 22px) * 1.5); font-size: 0.6rem; }
+/* the top screw is a button: RESCAN */
+.pl800-mod .pl8-screw { padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.pl800-mod .pl8-screw:hover, .pl800-mod .pl8-screw:focus-visible { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c); outline: none; }
+.pl800-mod .pl8-screw:disabled { cursor: default; }

@@ -1,0 +1,18 @@
+[package]
+name = "wbs-loops"
+description = "The PL800 Multi-track Loop Player (the XTM's TONES ▸ CARTS rack 2): groups of up to eight 1 … 16 channel files started on one TAI sample, looped seamlessly, each group one 16-channel MXL flow"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+wbs-log.workspace = true
+wbs-mxl.workspace = true
+wbs-plugin.workspace = true
+# every loop file decoded here, kept wide (all its channels), pure Rust on Linux / Windows / macOS
+symphonia = { version = "0.5", default-features = false, features = ["wav", "aiff", "pcm", "adpcm", "flac", "mp3", "aac", "isomp4", "alac", "ogg", "vorbis"] }
+
+[build-dependencies]
+wbs-plugin-build.workspace = true

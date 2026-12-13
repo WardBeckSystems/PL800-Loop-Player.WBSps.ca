@@ -1,0 +1,9 @@
+{
+  "views": [
+    {"view": "carts", "selectors": {".pl800-mod": 5, ".pl8-scr": 40}}
+  ],
+  "rust": {"crates": ["wbs-loops"]},
+  "api": [
+    {"path": "/api/loops", "keys": ["library", "modules", "running"]}
+  ]
+}
