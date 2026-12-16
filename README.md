@@ -1,7 +1,7 @@
 # PL800 Multi-track Loop Player
 
-Five multi-track loop players for the Ward-Beck XTM and the Ward-Beck Audio Tap, in TONES ▸ CARTS rack 2 (beside the
-PL400 cart players of rack 1). Each PL800 holds a group of up to **eight files of 1 … 16 channels**, kept wide, and
+Five multi-track loop players for the Ward-Beck XTM and the Ward-Beck Audio Tap, in TONES ▸ CARTS bucket 2 (beside the
+PL400 cart players of bucket 1). Each PL800 holds a group of up to **eight files of 1 … 16 channels**, kept wide, and
 starts them all on **one TAI sample** (the MXL clock): crowd beds in 5.1 for a venue, an 8-track walk-in, stems that
 must start on the same sample. The group loops without a seam, and goes out as **one 16-channel flow**.
 
