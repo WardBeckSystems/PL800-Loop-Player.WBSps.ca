@@ -22,12 +22,12 @@ Face, from the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.
 node tools/module-test.mjs Loop-Player.WBSps.ca
 ```
 
-It runs what [test/module-test.json](test/module-test.json) lists: links, the XTM opened headless on TONES ▸ CARTS
+It runs what [test/module-test.json](test/module-test.json) lists: links, the XTM opened headless on PLAYOUT ▸ CARTS
 (five PL800s in bucket 2), and `/api/loops` when the Tap answers.
 
 ## By hand
 
-Put two 8-channel WAV files of one length into `~/Music/Loops` on the Tap's machine. Open the XTM, TONES ▸ CARTS,
+Put two 8-channel WAV files of one length into `~/Music/Loops` on the Tap's machine. Open the XTM, PLAYOUT ▸ CARTS,
 bucket 2.
 
 1. On PL800 1, click the top screw (RESCAN), then pick the files on rows 1 and 2: each shows its name; 1-8 and 9-16

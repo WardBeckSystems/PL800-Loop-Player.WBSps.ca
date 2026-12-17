@@ -1,6 +1,6 @@
 [package]
 name = "wbs-loops"
-description = "The PL800 Multi-track Loop Player (the XTM's TONES ▸ CARTS rack 2): groups of up to eight 1 … 16 channel files started on one TAI sample, looped seamlessly, each group one 16-channel MXL flow"
+description = "The PL800 Multi-track Loop Player (the XTM's PLAYOUT ▸ CARTS rack 2): groups of up to eight 1 … 16 channel files started on one TAI sample, looped seamlessly, each group one 16-channel MXL flow"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

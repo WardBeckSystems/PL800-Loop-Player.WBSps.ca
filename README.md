@@ -1,6 +1,6 @@
 # PL800 Multi-track Loop Player
 
-Five multi-track loop players for the Ward-Beck XTM and the Ward-Beck Audio Tap, in TONES ▸ CARTS bucket 2 (beside the
+Five multi-track loop players for the Ward-Beck XTM and the Ward-Beck Audio Tap, in PLAYOUT ▸ CARTS bucket 2 (beside the
 PL400 cart players of bucket 1). Each PL800 holds a group of up to **eight files of 1 … 16 channels**, kept wide, and
 starts them all on **one TAI sample** (the MXL clock): crowd beds in 5.1 for a venue, an 8-track walk-in, stems that
 must start on the same sample. The group loops without a seam, and goes out as **one 16-channel flow**.
@@ -8,7 +8,7 @@ must start on the same sample. The group loops without a seam, and goes out as *
 From the DSP Modules Audit of 2026-12-13 (2026|59), item 2.11
 ([XTM.WBSps.ca#134](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/134)).
 
-## The face
+## Controls
 
 | Control      | What it does |
 |--------------|--------------|
@@ -17,6 +17,31 @@ From the DSP Modules Audit of 2026-12-13 (2026|59), item 2.11
 | PLAY         | every file of the group from its first sample, together (50 ms ahead of now, on one TAI sample); again: stop |
 | LOOP         | latched: the group starts again without a seam. Off while it plays: it ends the pass it is in |
 | top screw    | RESCAN the loop library |
+
+## How to use
+
+Put your files in `~/Music/Loops` on the computer of the Audio Tap. Open **PLAYOUT → CARTS** in the XTM, bucket 2.
+
+- LOOP is on at the start. Turn it off to play the group one time.
+- The files take the channels of the flow from the top row down. The numbers beside each screen show them.
+- A shorter file repeats under the longest one.
+
+## Build with it
+
+[rust/examples/use_it.rs](rust/examples/use_it.rs) plays a 5.1 bed and a stereo stem as one group, with no Tap and no
+files. Run it in the checkout of the Audio Tap:
+
+```sh
+cargo run -p wbs-loops --example use_it
+```
+
+## Reuse it
+
+- **From another program:** `POST /api/loops` with `{"play": [0, 1]}` starts two PL800s on the same sample.
+- **The engine alone:** `wbs_loops::multi` (`Group`, `Wide`) needs no Tap, disk or clock. You give it the sample number.
+- **In another Tap build:** `wbs_loops::plug()` adds the routes, the devices and the players to the host.
+- **The face:** `pl800Html(m)` and `paintPl800(root, m)` in [web/PL800.ts](web/PL800.ts) need the dot matrix and the styles
+  of the XTM.
 
 ## How it works
 
@@ -46,6 +71,7 @@ Registry parameters (IS-07, IS-12, the API card, LOGIC): `loops/<n>/playing`, `p
   `modules/Loop-Player.WBSps.ca`; its own process `ward-beck-loops` when the Tap runs split).
 - `web/PL800.ts`, `web/loops.ts`, `web/pl800.css`: the face and its client, for the XTM's CARTS view
   (`src/views/carts-view.ts` in the XTM).
+- `rust/examples/use_it.rs`: a small program that uses the engine. `module.json`: the card of the module.
 - [TEST.md](TEST.md), [test/module-test.json](test/module-test.json): the tests.
 
 ## Licence

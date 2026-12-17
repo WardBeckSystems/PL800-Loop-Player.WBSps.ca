@@ -1,6 +1,6 @@
 {
   "views": [
-    {"view": "carts", "selectors": {".pl800-mod": 5, ".pl8-scr": 40}}
+    {"view": "carts", "tab": 2, "minModules": 5, "models": ["PL800"], "selectors": {".pl800-mod": 5, ".pl8-scr": 40}}
   ],
   "rust": {"crates": ["wbs-loops"]},
   "api": [
