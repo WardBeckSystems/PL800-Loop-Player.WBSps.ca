@@ -20,6 +20,7 @@ pub const CHANNELS: usize = 16;
 
 /// One decoded file, kept wide: `data[ch][frame]` at the flow's rate.
 pub struct Wide {
+    /// The samples, one vector for each channel, all of one length.
     pub data: Vec<Vec<f32>>,
 }
 
@@ -37,8 +38,11 @@ impl Wide {
 /// One group: its files, the TAI sample it starts on, and the sample it stops on (None: it loops on).
 #[derive(Default, Clone)]
 pub struct Group {
+    /// The eight rows; None: an empty row.
     pub files: [Option<Arc<Wide>>; FILES],
+    /// The TAI sample of the first frame; None: stopped.
     pub start: Option<u64>,
+    /// The TAI sample where the group stops; None: it loops.
     pub stop_at: Option<u64>,
 }
 
