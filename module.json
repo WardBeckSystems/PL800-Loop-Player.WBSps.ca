@@ -11,7 +11,8 @@
       "engine": { "plugin": "loops", "device": "pl800-*" },
       "io": { "in": "none", "out": "audio" },
       "guide": [
-        "PUSH the top screw to read the files.",
+        "SET sound files in your folder Music/Loops.",
+        "PUSH the top screw to read that folder.",
         "PICK a file on each red screen.",
         "SET LOOP on to repeat the group.",
         "PUSH PLAY. All files start together.",

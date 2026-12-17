@@ -39,11 +39,12 @@ Hold the model number PL800 for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#carts-2](https://xtm.wbsps.ca/#carts-2). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-1. PUSH the top screw to read the files.
-2. PICK a file on each red screen.
-3. SET LOOP on to repeat the group.
-4. PUSH PLAY. All files start together.
-5. WATCH the time run. PLAY stays lit.
+1. SET sound files in your folder Music/Loops.
+2. PUSH the top screw to read that folder.
+3. PICK a file on each red screen.
+4. SET LOOP on to repeat the group.
+5. PUSH PLAY. All files start together.
+6. WATCH the time run. PLAY stays lit.
 <!-- /made:use -->
 
 Put your files in `~/Music/Loops` on the computer of the Audio Tap. Open **PLAYOUT → CARTS** in the XTM, bucket 2.
