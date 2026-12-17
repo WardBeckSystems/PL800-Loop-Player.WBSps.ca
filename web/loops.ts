@@ -26,6 +26,12 @@ export interface Loops { running: boolean; dir: string; library: LoopTrack[]; mo
 export const MODS = 5;
 export const FILES = 8;
 
+/** Gives the folders of the library that hold files (a stem set: one pick fills the rows), with their file count. */
+export const folders = (lib: LoopTrack[]): { path: string; n: number }[] => {
+  const n = new Map<string, number>();
+  for (const t of lib) { const i = t.path.lastIndexOf('/'); if (i > 0) n.set(t.path.slice(0, i), (n.get(t.path.slice(0, i)) ?? 0) + 1); }
+  return [...n].sort((a, b) => a[0].localeCompare(b[0])).map(([path, k]) => ({ path, n: k }));
+};
 /** Gives an empty row. */
 const blankFile = (): LoopFile => ({ track: '', name: '', ch: 0, first: 1, count: 0, secs: 0, ready: false, error: '' });
 /** Gives the state with no TAP (nothing lit: the TAP holds the LOOP keys). Why: the rack draws before the first answer and when the TAP stops. */

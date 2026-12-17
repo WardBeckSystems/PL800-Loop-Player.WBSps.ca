@@ -130,9 +130,31 @@ fn post_at(s: &mut State, d: &Map<String, Value>, now: u64) -> Result<(), String
         if p.rows[f].track != t {
             p.rows[f] = crate::Row { track: t, error: String::new() };
             p.group.files[f] = None;
+            s.autoplay[m] = false;
             lay(s);
             changed = true;
         }
+    }
+    if let Some(v) = d.get("assign_folder") {
+        // a stem set: the folder's files (not its subfolders) in name order, from row f on, as far as the rows go
+        let a = v.as_array().filter(|a| a.len() == 2).ok_or("assign_folder: [PL800, row]")?;
+        let m = module(&a[0])?;
+        let f0 = a[1].as_u64().filter(|f| (*f as usize) < FILES).ok_or("assign_folder: a row 0-7")? as usize;
+        let dir = d.get("folder").and_then(Value::as_str).ok_or("folder: a library folder")?.trim_end_matches('/').to_string();
+        let files: Vec<String> = s.library.iter().filter(|i| i.path.rsplit_once('/').map(|(p, _)| p) == Some(dir.as_str())).map(|i| i.path.clone()).collect();
+        if files.is_empty() {
+            return Err(format!("{dir}: no audio file in that folder"));
+        }
+        let p = &mut s.mods[m];
+        for (f, t) in (f0..FILES).zip(files) {
+            if p.rows[f].track != t {
+                p.rows[f] = crate::Row { track: t, error: String::new() };
+                p.group.files[f] = None;
+            }
+        }
+        s.autoplay[m] = false;
+        lay(s);
+        changed = true;
     }
     if let Some(v) = d.get("loop") {
         let p = &mut s.mods[module(v)?];
@@ -201,6 +223,23 @@ mod tests {
         d.insert("play".into(), json!(1));
         assert!(post_at(&mut s, &d, 0).is_err());
         d.insert("play".into(), json!(9));
+        assert!(post_at(&mut s, &d, 0).is_err());
+    }
+
+    #[test]
+    fn a_folder_fills_the_rows_from_the_one_picked_in_name_order() {
+        let mut s = State::empty();
+        for n in ["Stems/b.wav", "Stems/a.wav", "Stems/sub/c.wav", "Other/d.wav"] {
+            s.library.push(crate::LibItem { path: n.into(), name: n.into(), secs: 1.0, ch: 1 });
+        }
+        s.library.sort_by(|a, b| a.path.cmp(&b.path));
+        let mut d = Map::new();
+        d.insert("assign_folder".into(), json!([1, 6]));
+        d.insert("folder".into(), json!("Stems"));
+        post_at(&mut s, &d, 0).unwrap();
+        let rows: Vec<&str> = s.mods[1].rows.iter().map(|r| r.track.as_str()).collect();
+        assert_eq!(rows, ["", "", "", "", "", "", "Stems/a.wav", "Stems/b.wav"]);
+        d.insert("folder".into(), json!("Nothing"));
         assert!(post_at(&mut s, &d, 0).is_err());
     }
 

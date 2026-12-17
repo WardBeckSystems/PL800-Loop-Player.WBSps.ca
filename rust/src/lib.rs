@@ -16,7 +16,11 @@
 //! GET  /api/loops  {running, dir, library: [{path, name, secs, ch}],
 //!                   modules: [{flow, playing, loop, pos_s, secs, files: [{track, name, ch, first, count, secs, ready, error}]}], error}
 //! POST /api/loops  {"play": m | [m, …]} (start together / stop)  {"stop": m}  {"loop": m}
-//!                  {"assign": [m, f], "track": path}  {"rescan": true}
+//!                  {"assign": [m, f], "track": path}  {"assign_folder": [m, f], "folder": path}  {"rescan": true}
+//!
+//! A folder pick fills the rows from row f with the folder's files in name order (a stem set: 8 tracks or more go on
+//! the next rows, as far as the 16 channels go). The counting voices (samples.rs) are in the library from the start, on
+//! PL800 1 and 2, looping, until other files are picked there.
 //! ```
 //!
 //! Files: multi.rs is the engine (tested without MXL). decode.rs reads the files wide. store.rs keeps the library and
@@ -27,6 +31,7 @@ mod decode;
 pub mod multi;
 mod player;
 mod plugin;
+mod samples;
 mod store;
 pub use api::{devices, post, status};
 pub use player::start;
@@ -87,6 +92,8 @@ struct State {
     library: Vec<LibItem>,
     mods: [Player; MODS],
     error: String,
+    /// The PL800s to start as soon as a file is ready (the counting voices on a new install). Why: they "spin" from the start.
+    autoplay: [bool; MODS],
 }
 
 impl State {

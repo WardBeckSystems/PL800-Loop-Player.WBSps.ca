@@ -127,7 +127,13 @@ fn write_loop() {
         let mut outs: Vec<Vec<Vec<f64>>> = (0..MODS).map(|_| vec![vec![0.0; n]; CHANNELS]).collect();
         {
             let mut s = state();
-            for (p, out) in s.mods.iter_mut().zip(outs.iter_mut()) {
+            let s = &mut *s;
+            for ((p, out), auto) in s.mods.iter_mut().zip(outs.iter_mut()).zip(s.autoplay.iter_mut()) {
+                // the counting voices start once a file is ready; the others join in step as they arrive
+                if *auto && p.group.files.iter().any(Option::is_some) {
+                    *auto = false;
+                    p.group.play(cursor, p.looped);
+                }
                 p.group.render(cursor, out);
                 if p.group.stop_at.is_some_and(|e| cursor + n as u64 >= e) {
                     p.group.stop();

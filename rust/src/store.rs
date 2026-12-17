@@ -4,7 +4,7 @@
 //! Why a separate file: the files on the disk are one job. Used by: lib.rs (`state`, `library_dir`), api.rs.
 
 use crate::multi::FILES;
-use crate::{decode, LibItem, Player, State, MODS};
+use crate::{decode, samples, LibItem, Player, State, MODS};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -53,6 +53,7 @@ pub(crate) fn scan(dir: &Path) -> Vec<LibItem> {
 /// Reads the library and loops.json into a new state (nothing plays). Why: the first `state()` call.
 pub(crate) fn load() -> State {
     let dir = library_dir();
+    samples::seed(&dir);
     let library = scan(&dir);
     let v = std::fs::read_to_string(save_path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).unwrap_or(Value::Null);
     let mut mods: [Player; MODS] = Default::default();
@@ -62,7 +63,20 @@ pub(crate) fn load() -> State {
             r.track = t.as_str().unwrap_or("").to_string();
         }
     }
-    State { dir, library, mods, error: String::new() }
+    // PL800 1 and 2 with nothing picked: the counting voices, looping and playing (samples.rs)
+    let mut autoplay = [false; MODS];
+    for k in 0..samples::SETS.len().min(MODS) {
+        if mods[k].rows.iter().all(|r| r.track.is_empty()) {
+            for (r, p) in mods[k].rows.iter_mut().zip(samples::set_paths(k)) {
+                if library.iter().any(|i| i.path == p) {
+                    r.track = p;
+                }
+            }
+            mods[k].looped = true;
+            autoplay[k] = true;
+        }
+    }
+    State { dir, library, mods, error: String::new(), autoplay }
 }
 
 /// Writes the rows and LOOP keys of every PL800 to loops.json.
@@ -82,6 +96,6 @@ pub(crate) fn save(s: &State) {
 impl State {
     /// Makes a state with no library. It reads nothing from the disk. Why: `devices()` answers fast before the scan.
     pub(crate) fn empty() -> State {
-        State { dir: PathBuf::new(), library: Vec::new(), mods: Default::default(), error: String::new() }
+        State { dir: PathBuf::new(), library: Vec::new(), mods: Default::default(), error: String::new(), autoplay: [false; MODS] }
     }
 }

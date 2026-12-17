@@ -23,7 +23,7 @@ node tools/module-test.mjs Loop-Player.WBSps.ca
 ```
 
 It runs what [test/module-test.json](test/module-test.json) lists: links, the XTM opened headless on PLAYOUT ▸ CARTS
-(five PL800s in bucket 2), and `/api/loops` when the Tap answers.
+(PL800 1-2 in bucket 1 after the PL400s, 3-5 in bucket 2), and `/api/loops` when the Tap answers.
 
 ## By hand
 
