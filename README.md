@@ -1,5 +1,11 @@
 # PL800 Multi-track Loop Player
 
+<!-- made:top -->
+| Module | What it does | Live module | Archive document | Core code |
+|---|---|---|---|---|
+| **PL800 Loop Player** | EIGHT FILES STARTED ON ONE SAMPLE | [#carts-2](https://xtm.wbsps.ca/#carts-2) | new module | [wbs-loops](https://github.com/WardBeckSystems/Loop-Player.WBSps.ca/tree/main/rust/src) |
+<!-- /made:top -->
+
 Five multi-track loop players for the Ward-Beck XTM and the Ward-Beck Audio Tap, in PLAYOUT ▸ CARTS bucket 2 (beside the
 PL400 cart players of bucket 1). Each PL800 holds a group of up to **eight files of 1 … 16 channels**, kept wide, and
 starts them all on **one TAI sample** (the MXL clock): crowd beds in 5.1 for a venue, an 8-track walk-in, stems that
@@ -7,6 +13,44 @@ must start on the same sample. The group loops without a seam, and goes out as *
 
 From the DSP Modules Audit of 2026-12-13 (2026|59), item 2.11
 ([XTM.WBSps.ca#134](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/134)).
+
+## Front
+
+<!-- made:front -->
+<img src="docs/front.png" alt="The front of the PL800 Loop Player" height="560">
+<!-- /made:front -->
+
+## In its bucket
+
+<!-- made:bucket -->
+<img src="docs/bucket.png" alt="The whole bucket: CARTS in the XTM" width="100%">
+<!-- /made:bucket -->
+
+## Its board
+
+<!-- made:board -->
+Hold the model number PL800 for 0.6 s: the board opens.
+
+<img src="docs/pcb.png" alt="The board: IN, GUIDE, CIRCUIT, SETTINGS, OUT" width="100%">
+<!-- /made:board -->
+
+## How to use
+
+<!-- made:use -->
+Open the XTM at [#carts-2](https://xtm.wbsps.ca/#carts-2). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+
+1. PUSH the top screw to read the files.
+2. PICK a file on each red screen.
+3. SET LOOP on to repeat the group.
+4. PUSH PLAY. All files start together.
+5. WATCH the time run. PLAY stays lit.
+<!-- /made:use -->
+
+Put your files in `~/Music/Loops` on the computer of the Audio Tap. Open **PLAYOUT → CARTS** in the XTM, bucket 2.
+
+- LOOP is on at the start. Turn it off to play the group one time.
+- The files take the channels of the flow from the top row down. The numbers beside each screen show them.
+- A shorter file repeats under the longest one.
 
 ## Controls
 
@@ -18,15 +62,155 @@ From the DSP Modules Audit of 2026-12-13 (2026|59), item 2.11
 | LOOP         | latched: the group starts again without a seam. Off while it plays: it ends the pass it is in |
 | top screw    | RESCAN the loop library |
 
-## How to use
+## Ins and outs
 
-Put your files in `~/Music/Loops` on the computer of the Audio Tap. Open **PLAYOUT → CARTS** in the XTM, bucket 2.
+<!-- made:io -->
+| Module |  | Flow | Channels | Rate |
+|---|---|---|---|---|
+| PL800 | out | `wbs-loops-pl800-<n>` | – | – |
 
-- LOOP is on at the start. Turn it off to play the group one time.
-- The files take the channels of the flow from the top row down. The numbers beside each screen show them.
-- A shorter file repeats under the longest one.
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `loops/1/playing` is `GetLoops1Playing`.
+<!-- /made:io -->
+
+## API
+
+<!-- made:api -->
+The Tap answers on `http://localhost:8467`. The answers below are from a Tap with no settings, cut where "…" stands. Send a body with `curl -s localhost:8467/<route> -d '<body>'`.
+
+**`GET /api/loops`**
+
+```json
+{
+  "running": true,
+  "dir": "~/Music/Loops",
+  "library": [],
+  "modules": [
+    {
+      "flow": "wbs-loops-pl800-1",
+      "playing": false,
+      "loop": true,
+      "pos_s": 0,
+      "secs": 0,
+      "…": "1 more key"
+    },
+    "… 4 more"
+  ],
+  "error": ""
+}
+```
+
+**`POST /api/loops`**. The answer is the new state, as `GET` gives it.
+
+```jsonc
+{"loop":0}
+```
+<!-- /made:api -->
+
+## Parameters
+
+<!-- made:params -->
+| Path | Label | Kind | Range | Unit | Step |  |
+|---|---|---|---|---|---|---|
+| `loops/<n>/playing`, n = 1 … 5 | PL800 1 · PLAYING | bool | true, false | – | – | get |
+| `loops/<n>/play`, n = 1 … 5 | PL800 1 · PLAY / STOP | action | – | – | – | fire |
+| `loops/<n>/loop`, n = 1 … 5 | PL800 1 · LOOP | bool | true, false | – | – | get |
+| `loops/<n>/loop/toggle`, n = 1 … 5 | PL800 1 · LOOP KEY | action | – | – | – | fire |
+| `loops/<n>/<m>/track`, n = 1 … 5; m = 1 … 8 | PL800 1 ROW 1 · TRACK | text | – | – | – | get |
+
+All of them, with their values now: `GET /api/params`.
+<!-- /made:params -->
+
+## Hooks and handles
+
+<!-- made:hooks -->
+### DSP and engine
+
+Crate [`wbs-loops`](https://github.com/WardBeckSystems/Loop-Player.WBSps.ca/tree/main/rust/src)
+
+| Public item | What it does |
+|---|---|
+| `fn status() -> Value` | Gives the state for GET /api/loops. |
+| `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices (GET /api/plugins): PL800 1 … 5. |
+| `fn post(d: &Map<String, Value>) -> Result<Value, String>` | Does one POST /api/loops: each key of the body that it knows, in a fixed order. |
+| `const FILES: usize = 8` (`multi`) | The files in a group. |
+| `const CHANNELS: usize = 16` (`multi`) | The channels of each PL800 flow. |
+| `struct Wide` (`multi`) | One decoded file, kept wide: `data[ch][frame]` at the flow's rate. |
+| `fn ch(&self) -> usize` (`multi`, `Wide`) | The channels of the file. |
+| `fn frames(&self) -> usize` (`multi`, `Wide`) | The frames of the file. |
+| `struct Group` (`multi`) | One group: its files, the TAI sample it starts on, and the sample it stops on (None: it loops on). |
+| `fn layout(&self) -> [(usize, usize); FILES]` (`multi`, `Group`) | Gives the first flow channel and the channel count of each file (0 for an empty row or one past channel 16). |
+| `fn longest(&self) -> u64` (`multi`, `Group`) | Gives the frames of the longest file (the group's loop when its files differ). |
+| `fn play(&mut self, at: u64, looped: bool)` (`multi`, `Group`) | Starts the group on TAI sample `at`: looped, or once through its longest file. |
+| `fn stop(&mut self)` (`multi`, `Group`) | Stops the group. |
+| `fn set_loop(&mut self, looped: bool, now: u64)` (`multi`, `Group`) | Turns the loop on or off at TAI sample `now`. |
+| `fn playing(&self, t: u64) -> bool` (`multi`, `Group`) | True while the group sounds at TAI sample `t` (started, and not past its stop). |
+| `fn position(&self, t: u64) -> Option<u64>` (`multi`, `Group`) | Gives the place of the group in its pass at TAI sample `t`, in frames of its longest file (None: stopped). |
+| `fn render(&self, at: u64, out: &mut [Vec<f64>])` (`multi`, `Group`) | Adds the group into `out` (CHANNELS planar buffers of one length) for TAI samples `at` … `at + n − 1`. |
+| `fn start()` | Loads the rows and starts the write loop of the five PL800 flows. |
+| `fn plug()` | Plugs the loop players into the host, and starts them 3 s later. |
+| `fn library_dir() -> PathBuf` | Gives the library folder: WBS_LOOPS_DIR, else ~/Music/Loops. |
+| `const SAMPLE_RATE: u32 = 48_000` | The sample rate of the PL800 flows, Hz. |
+| `const MODS: usize = 5` | The number of PL800s in CARTS bucket 2. |
+| `fn flow_id(m: usize) -> String` | Gives the MXL flow id of PL800 `m` (0-based): `wbs-loops-pl800-<m + 1>`. |
+
+### Face
+
+| Export | File | What it is |
+|---|---|---|
+| `const PL8_COLS` | [web/PL800.ts](web/PL800.ts) | The characters of each row's screen. |
+| `pl800Html(m, rackBreak)` | [web/PL800.ts](web/PL800.ts) | Draws PL800 `m` (0-based); `rackBreak`: it starts a new bucket. |
+| `paintPl800(root, m)` | [web/PL800.ts](web/PL800.ts) | Updates the screens and PLAY of PL800 `m` after each answer of the TAP. |
+| `const MODS` | [web/loops.ts](web/loops.ts) | The number of PL800s (CARTS bucket 2) and of rows on each. |
+| `const FILES` | [web/loops.ts](web/loops.ts) | – |
+| `const loops` | [web/loops.ts](web/loops.ts) | The one client of the PL800s. |
+
+`data-*` handles (the code looks for them): `data-pl8-pick`, `data-pl8-play`, `data-pl8-time`.
+
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-pl8`, `data-pl8-loop`, `data-pl8-rescan`, `data-rack-break`, `data-rack-units`.
+<!-- /made:hooks -->
 
 ## Build with it
+
+<!-- made:build -->
+The crate `wbs-loops` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/Loop-Player.WBSps.ca`. It builds there, not alone. Another crate of the workspace uses it with:
+
+```toml
+[dependencies]
+wbs-loops = { path = "../../Loop-Player.WBSps.ca/rust" }
+```
+
+The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
+
+```rust
+//! Plays two files of different length as one group, from one start sample, without the Tap, a clock or a disk.
+//! Run it: `cargo run -p wbs-loops --example use_it`
+use std::sync::Arc;
+use wbs_loops::multi::{Group, Wide, CHANNELS};
+
+fn main() {
+    let mut group = Group::default();
+    group.files[0] = Some(Arc::new(Wide { data: vec![vec![0.25; 480]; 6] })); // a 5.1 bed: channels 1-6
+    group.files[1] = Some(Arc::new(Wide { data: vec![vec![0.5; 960]; 2] })); // a stereo stem: channels 7-8
+    group.play(1_000, true); // start on sample 1000, looped
+    let mut block = vec![vec![0.0f64; 480]; CHANNELS];
+    group.render(1_240, &mut block); // adds samples 1240 to 1719
+    assert_eq!((block[0][0], block[6][0], block[8][0]), (0.25, 0.5, 0.0));
+    println!("layout {:?}, position {:?} of {} frames", group.layout(), group.position(1_240), group.longest());
+}
+```
+
+Build and test:
+
+```sh
+git clone --recurse-submodules https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+cargo test -p wbs-loops
+cargo run -p wbs-loops --example use_it
+
+# the face, in the XTM
+git clone --recurse-submodules https://github.com/WardBeckSystems/XTM.WBSps.ca && cd XTM.WBSps.ca
+npm install && npx vite
+```
+<!-- /made:build -->
 
 [rust/examples/use_it.rs](rust/examples/use_it.rs) plays a 5.1 bed and a stereo stem as one group, with no Tap and no
 files. Run it in the checkout of the Audio Tap:
@@ -37,11 +221,31 @@ cargo run -p wbs-loops --example use_it
 
 ## Reuse it
 
+<!-- made:reuse -->
+- **As a Tap plugin**: `wbs-loops` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
+- **As a face**: the XTM mounts this repo as `Loop-Player.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/views/carts-view.ts`):
+
+  ```ts
+  import { loops, MODS as LOOP_MODS } from '../../Loop-Player.WBSps.ca/web/loops';
+  ```
+- **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
+<!-- /made:reuse -->
+
 - **From another program:** `POST /api/loops` with `{"play": [0, 1]}` starts two PL800s on the same sample.
 - **The engine alone:** `wbs_loops::multi` (`Group`, `Wide`) needs no Tap, disk or clock. You give it the sample number.
 - **In another Tap build:** `wbs_loops::plug()` adds the routes, the devices and the players to the host.
 - **The face:** `pl800Html(m)` and `paintPl800(root, m)` in [web/PL800.ts](web/PL800.ts) need the dot matrix and the styles
   of the XTM.
+
+## Test
+
+<!-- made:test -->
+The tests and the procedure by hand: [TEST.md](TEST.md). From the XTM's folder:
+
+```sh
+node tools/module-test.mjs Loop-Player.WBSps.ca
+```
+<!-- /made:test -->
 
 ## How it works
 
