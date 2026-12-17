@@ -70,7 +70,7 @@ Put your files in `~/Music/Loops` on the computer of the Audio Tap. Open **PLAYO
 |---|---|---|---|---|
 | PL800 | out | `wbs-loops-pl800-<n>` | – | – |
 
-Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `loops/1/playing` is `GetLoops1Playing`.
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `loops/1/playing` is `GetLoops1Playing`; by OSC, the address `/loops/1/playing`.
 <!-- /made:io -->
 
 ## API
