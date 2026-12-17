@@ -7,7 +7,7 @@
       "view": "carts",
       "archive": null,
       "from": null,
-      "core": { "repo": "WardBeckSystems/Loop-Player.WBSps.ca", "path": "rust/src", "crate": "wbs-loops" },
+      "core": { "repo": "WardBeckSystems/PL800-Loop-Player.WBSps.ca", "path": "rust/src", "crate": "wbs-loops" },
       "engine": { "plugin": "loops", "device": "pl800-*" },
       "io": { "in": "none", "out": "audio" },
       "guide": [

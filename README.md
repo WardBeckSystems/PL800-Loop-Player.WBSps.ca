@@ -3,7 +3,7 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **PL800 Loop Player** | EIGHT FILES STARTED ON ONE SAMPLE | [#carts-2](https://xtm.wbsps.ca/#carts-2) | new module | [wbs-loops](https://github.com/WardBeckSystems/Loop-Player.WBSps.ca/tree/main/rust/src) |
+| **PL800 Loop Player** | EIGHT FILES STARTED ON ONE SAMPLE | [#carts-2](https://xtm.wbsps.ca/#carts-2) | new module | [wbs-loops](https://github.com/WardBeckSystems/PL800-Loop-Player.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 Five multi-track loop players for the Ward-Beck XTM and the Ward-Beck Audio Tap, in PLAYOUT ▸ CARTS bucket 2 (beside the
@@ -125,7 +125,7 @@ All of them, with their values now: `GET /api/params`.
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-loops`](https://github.com/WardBeckSystems/Loop-Player.WBSps.ca/tree/main/rust/src)
+Crate [`wbs-loops`](https://github.com/WardBeckSystems/PL800-Loop-Player.WBSps.ca/tree/main/rust/src)
 
 | Public item | What it does |
 |---|---|
