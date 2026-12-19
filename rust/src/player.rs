@@ -9,7 +9,7 @@ use crate::{decode, flow_id, state, State, MODS, SAMPLE_RATE, SR};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wbs_mxl::{current_tai_ns, engine, MxlFlow};
 
 /// The largest block that the write loop writes at one time: 100 ms of samples.
@@ -114,6 +114,10 @@ fn write_loop() {
         .collect();
     wbs_log::info("loops", &format!("{MODS} PL800 loop players ready (library {})", crate::library_dir().display()));
     let mut cursor = now_sample().saturating_sub(SR / 100);
+    // The pace: 5 ms while a player sounds (above -100 dBFS), 20 ms once all were silent for 4 s
+    // (Ward-Beck-Audio-Tap#38). Why: the PL800s wrote silence 200 times a second with nothing playing. A pass renders from the TAI cursor, so a play that starts at rest
+    // sounds at most one rest (20 ms) late, and in its place.
+    let mut sound = Instant::now();
     loop {
         let now = now_sample();
         if now <= cursor || now - cursor > MAX_BLOCK * 4 {
@@ -140,10 +144,14 @@ fn write_loop() {
                 }
             }
         }
+        let heard = outs.iter().any(|o| o.iter().any(|c| c.iter().any(|v| v.abs() > 1e-5)));
         for (f, out) in flows.iter().zip(outs) {
             wbs_mxl::write_planar_at(f, cursor, &out);
         }
         cursor += n as u64;
-        std::thread::sleep(Duration::from_millis(5));
+        if heard {
+            sound = Instant::now();
+        }
+        std::thread::sleep(if sound.elapsed() >= Duration::from_secs(4) { Duration::from_millis(20) } else { Duration::from_millis(5) });
     }
 }
