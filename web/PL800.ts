@@ -9,7 +9,7 @@
  *   PLAY          Every file of the group starts on one TAI sample. Again: stop. Lit while it plays.
  *   LOOP          Latches: the group loops without a seam. Off while it plays: it ends the pass it is in.
  *   top screw     RESCAN the loop library (the TAP's ~/Music/Loops).
- *   audio eye     The eight-channel swim-lane eye of the flow (the S482's), drawn by src/views/carts-view.ts.
+ *   audio flux capacitor     The eight-channel swim-lane eye of the flow (the S482's), drawn by src/views/carts-view.ts.
  *   pick          A row's menu lists the folders first: a folder fills the rows from that one in name order (a stem
  *                 set of 8 tracks or more); then the files (a multichannel file lays its channels on the next lanes).
  * PL800 1 and 2 loop the counting voices from the start (WBS Count/1-8, 9-16: track n says its number).
@@ -43,7 +43,7 @@ export function pl800Html(m: number, rackBreak = false): string {
   }).join('');
   return `<section class="wbs-mod pl800-mod" data-pl8="${m}" data-rack-units="2"${rackBreak ? ' data-rack-break="rack"' : ''} aria-label="PL800 multi-track loop player #${m + 1}" title="${esc(`PL800 #${m + 1}: up to ${FILES} files started on one sample, on ${p.flow} (16 channels)${on ? '' : ' · start the Ward-Beck Audio Tap: it plays the loops'}`)}">
     <div class="wbs-mod-top"><span>WBS</span><button type="button" class="wbs-screw pl8-screw" data-pl8-rescan="${m}" aria-label="RESCAN the loop library" title="${esc(`RESCAN the loop library (${loops.s.dir || 'the TAP\'s ~/Music/Loops'})`)}"${on ? '' : ' disabled'}></button><span>PL800</span></div>
-    <div class="pl8-eye"><canvas data-pl8-eye="${m}" role="img" aria-label="${esc(`PL800 #${m + 1}: the eight-channel audio eye of ${p.flow}`)}"></canvas></div>
+    <div class="pl8-eye"><canvas data-pl8-eye="${m}" role="img" aria-label="${esc(`PL800 #${m + 1}: the eight-channel audio flux capacitor of ${p.flow}`)}"></canvas></div>
     <div class="pl8-rows">${rows}</div>
     <div class="pl8-foot">
       <span class="dm-name pl8-time" data-pl8-time="${m}" aria-live="off"></span>

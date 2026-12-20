@@ -14,6 +14,6 @@
 .pl800-mod .pl8-screw { padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
 .pl800-mod .pl8-screw:hover, .pl800-mod .pl8-screw:focus-visible { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c); outline: none; }
 .pl800-mod .pl8-screw:disabled { cursor: default; }
-/* the eight-channel audio eye of the flow (user, 2026-12-17) */
+/* the eight-channel audio flux capacitor of the flow (user, 2026-12-17) */
 .pl800-mod .pl8-eye { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; align-items: center; padding: 4px 10px 0; }
 .pl800-mod .pl8-eye canvas { height: 100%; max-width: 100%; aspect-ratio: 1; display: block; }
