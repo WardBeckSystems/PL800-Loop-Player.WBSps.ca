@@ -58,7 +58,26 @@ pub fn plug() {
 /// Why: the path view and the signal map of the XTM explain where each flow comes from.
 fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     let n: usize = flow.strip_prefix("wbs-loops-pl800-")?.parse().ok()?;
-    Some(wbs_plugin::path::Hop::new().origin(format!("loop: PL800 {n}")).step(format!("PL800 #{n} multi-track loop player: up to eight files off the loop library, started on one TAI sample, their channels one after another, 16 channels 48 kHz")))
+    (1..=crate::MODS).contains(&n).then(|| hop_of(&crate::state(), n - 1))
+}
+
+/// Gives the hop of PL800 `m` (0-based) from state `s`: the files on its rows now (and the flow channels each takes
+/// once decoded) are in its step, so the path (and the SDP that prints it) changes when a row is filled or emptied.
+///
+/// Why: `hop` and the test (host/tests/sdp_paths.rs, the SDP contract) use it.
+fn hop_of(s: &crate::State, m: usize) -> wbs_plugin::path::Hop {
+    let n = m + 1;
+    let p = &s.mods[m];
+    let lay = p.group.layout();
+    let rows: Vec<String> = (0..crate::multi::FILES)
+        .filter(|&f| !p.rows[f].track.is_empty())
+        .map(|f| match lay[f] {
+            (first, count) if count > 0 => format!("ROW {} {} on ch {}-{}", f + 1, p.rows[f].track, first + 1, first + count),
+            _ => format!("ROW {} {}", f + 1, p.rows[f].track),
+        })
+        .collect();
+    let held = if rows.is_empty() { "no file picked".to_string() } else { rows.join(", ") };
+    wbs_plugin::path::Hop::new().origin(format!("loop: PL800 {n}")).step(format!("PL800 #{n} multi-track loop player: up to eight files off the loop library ({held}), started on one TAI sample, their channels one after another, 16 channels 48 kHz"))
 }
 
 /// Gives the parameters of the PL800s for the registry: for each, PLAYING and LOOP, the keys that change them, and the
@@ -85,6 +104,33 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
 
 #[cfg(test)]
 mod tests {
+    /// The path of a PL800 flow follows the files on its rows: a file picked shows in it (with its channels), a row
+    /// emptied leaves it.
+    #[test]
+    fn the_path_follows_what_is_added_and_taken() {
+        use std::sync::Arc;
+        let words = |s: &crate::State| super::hop_of(s, 2).steps.join(" | ");
+        let mut s = crate::State::empty();
+        let empty = words(&s);
+        assert!(empty.contains("no file picked"), "{empty}");
+        // row 2 of PL800 3 takes a decoded 6-channel bed (no disk: as the decoder leaves it)
+        s.mods[2].rows[1].track = "Beds/crowd51.wav".into();
+        s.mods[2].group.files[1] = Some(Arc::new(crate::multi::Wide { data: vec![vec![0.0; 480]; 6] }));
+        let added = words(&s);
+        assert!(added.contains("ROW 2 Beds/crowd51.wav on ch 1-6"), "{added}");
+        // a second file goes after it
+        s.mods[2].rows[3].track = "Beds/stem.wav".into();
+        s.mods[2].group.files[3] = Some(Arc::new(crate::multi::Wide { data: vec![vec![0.0; 480]; 2] }));
+        assert!(words(&s).contains("ROW 4 Beds/stem.wav on ch 7-8"), "{}", words(&s));
+        // … and both are taken off again
+        for f in [1, 3] {
+            s.mods[2].rows[f] = Default::default();
+            s.mods[2].group.files[f] = None;
+        }
+        assert_eq!(words(&s), empty);
+        assert!(super::hop("wbs-loops-pl800-3").is_some() && super::hop("wbs-loops-pl800-6").is_none());
+    }
+
     #[test]
     fn every_parameter_reads_a_value_and_its_body_parses() {
         let st = crate::status();
