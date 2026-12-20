@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! Decodes a loop file into 48 kHz, every channel kept (symphonia: WAV, AIFF, FLAC, MP3, AAC / M4A, ALAC, Ogg
+//! Decodes a loop file into 48 kHz, every channel kept (symphonia: WAV (Waveform Audio File Format), AIFF, FLAC, MP3, AAC (Advanced Audio Coding) / M4A, ALAC, Ogg
 //! Vorbis), and reads its length and channels without a decode (for the list of the library).
 //!
 //! Kept wide: the cart players fold a file to stereo; a loop file's 1 … 16 channels (5.1 crowd beds, 8-track stems)
@@ -19,33 +19,33 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
 /// The file extensions that the library lists. Why: the scan skips other files.
-pub const EXTS: [&str; 10] = ["wav", "wave", "aif", "aiff", "flac", "mp3", "m4a", "aac", "ogg", "oga"];
+pub const EXTENSIONS: [&str; 10] = ["wav", "wave", "aif", "aiff", "flac", "mp3", "m4a", "aac", "ogg", "oga"];
 
 /// Opens a file and probes its container. Why: `seconds` and `decode` both need the format reader.
 fn open(path: &Path) -> Result<Box<dyn FormatReader>, String> {
-    let f = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mss = MediaSourceStream::new(Box::new(f), Default::default());
+    let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let media_source = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
-    if let Some(x) = path.extension().and_then(|x| x.to_str()) {
-        hint.with_extension(x);
+    if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
+        hint.with_extension(extension);
     }
-    let p = symphonia::default::get_probe()
-        .format(&hint, mss, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default())
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(p.format)
+    let probed = symphonia::default::get_probe()
+        .format(&hint, media_source, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default())
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(probed.format)
 }
 
 /// Gives the length in seconds and the channels from the container (0 when the container does not give them).
 ///
 /// Why: the library lists the length and width of each file without a full decode.
-pub fn info(path: &Path) -> (f64, usize) {
-    let Ok(fmt) = open(path) else { return (0.0, 0) };
-    let Some(t) = fmt.default_track() else { return (0.0, 0) };
-    let p = &t.codec_params;
-    let ch = p.channels.map_or(0, |c| c.count());
-    match (p.n_frames, p.sample_rate) {
-        (Some(n), Some(sr)) if sr > 0 => (n as f64 / sr as f64, ch),
-        _ => (0.0, ch),
+pub fn length_and_channels(path: &Path) -> (f64, usize) {
+    let Ok(reader) = open(path) else { return (0.0, 0) };
+    let Some(track) = reader.default_track() else { return (0.0, 0) };
+    let parameters = &track.codec_params;
+    let channel_count = parameters.channels.map_or(0, |channels| channels.count());
+    match (parameters.n_frames, parameters.sample_rate) {
+        (Some(frame_count), Some(file_rate)) if file_rate > 0 => (frame_count as f64 / file_rate as f64, channel_count),
+        _ => (0.0, channel_count),
     }
 }
 
@@ -53,49 +53,49 @@ pub fn info(path: &Path) -> (f64, usize) {
 ///
 /// Why: a loop plays from memory, so that the write loop never waits for the disk; its channels stay apart.
 pub fn decode(path: &Path, rate: u32) -> Result<Wide, String> {
-    let mut fmt = open(path)?;
-    let track = fmt.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL).ok_or("no audio track")?;
+    let mut reader = open(path)?;
+    let track = reader.tracks().iter().find(|candidate| candidate.codec_params.codec != CODEC_TYPE_NULL).ok_or("no audio track")?;
     let id = track.id;
-    let mut dec = symphonia::default::get_codecs()
+    let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut src_rate = track.codec_params.sample_rate.unwrap_or(rate);
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    let mut file_rate = track.codec_params.sample_rate.unwrap_or(rate);
     let mut out: Vec<Vec<f32>> = Vec::new();
-    let mut buf: Option<SampleBuffer<f32>> = None;
+    let mut sample_buffer: Option<SampleBuffer<f32>> = None;
     loop {
-        let pkt = match fmt.next_packet() {
-            Ok(p) => p,
-            Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+        let packet = match reader.next_packet() {
+            Ok(packet) => packet,
+            Err(Error::IoError(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof => break,
             Err(Error::ResetRequired) => break,
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+            Err(error) => return Err(format!("{}: {error}", path.display())),
         };
-        if pkt.track_id() != id {
+        if packet.track_id() != id {
             continue;
         }
-        let audio = match dec.decode(&pkt) {
-            Ok(a) => a,
+        let audio = match decoder.decode(&packet) {
+            Ok(decoded) => decoded,
             Err(Error::DecodeError(_)) => continue, // Skip a bad packet.
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+            Err(error) => return Err(format!("{}: {error}", path.display())),
         };
-        let spec = *audio.spec();
-        src_rate = spec.rate;
-        let ch = spec.channels.count().max(1);
+        let specification = *audio.spec();
+        file_rate = specification.rate;
+        let channel_count = specification.channels.count().max(1);
         if out.is_empty() {
-            out = vec![Vec::new(); ch.min(CHANNELS)];
+            out = vec![Vec::new(); channel_count.min(CHANNELS)];
         }
-        let b = buf.get_or_insert_with(|| SampleBuffer::new(audio.capacity() as u64, spec));
-        if b.capacity() < audio.capacity() * ch {
-            *b = SampleBuffer::new(audio.capacity() as u64, spec);
+        let buffer = sample_buffer.get_or_insert_with(|| SampleBuffer::new(audio.capacity() as u64, specification));
+        if buffer.capacity() < audio.capacity() * channel_count {
+            *buffer = SampleBuffer::new(audio.capacity() as u64, specification);
         }
-        b.copy_interleaved_ref(audio);
-        for fr in b.samples().chunks(ch) {
-            for (c, o) in out.iter_mut().enumerate() {
-                o.push(fr.get(c).copied().unwrap_or(0.0));
+        buffer.copy_interleaved_ref(audio);
+        for frame in buffer.samples().chunks(channel_count) {
+            for (channel_index, channel) in out.iter_mut().enumerate() {
+                channel.push(frame.get(channel_index).copied().unwrap_or(0.0));
             }
         }
     }
-    if src_rate != rate {
-        out = out.iter().map(|x| resample(x, src_rate, rate)).collect();
+    if file_rate != rate {
+        out = out.iter().map(|channel| resample(channel, file_rate, rate)).collect();
     }
     Ok(Wide { data: out })
 }
@@ -103,64 +103,64 @@ pub fn decode(path: &Path, rate: u32) -> Result<Wide, String> {
 /// Changes the rate of one channel from `from` to `to`, with linear interpolation.
 ///
 /// Why: files at 44.1 kHz and other rates must play at 48 kHz; every channel by the same steps, so they stay aligned.
-fn resample(x: &[f32], from: u32, to: u32) -> Vec<f32> {
-    let n = x.len();
-    if n == 0 {
+fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
+    let sample_count = samples.len();
+    if sample_count == 0 {
         return Vec::new();
     }
-    let m = (n as u64 * to as u64 / from.max(1) as u64) as usize;
+    let output_count = (sample_count as u64 * to as u64 / from.max(1) as u64) as usize;
     let step = from as f64 / to as f64;
-    (0..m)
-        .map(|k| {
-            let t = k as f64 * step;
-            let i = (t as usize).min(n - 1);
-            let j = (i + 1).min(n - 1);
-            let f = (t - i as f64) as f32;
-            x[i] * (1.0 - f) + x[j] * f
+    (0..output_count)
+        .map(|output_index| {
+            let source_position = output_index as f64 * step;
+            let before = (source_position as usize).min(sample_count - 1);
+            let after = (before + 1).min(sample_count - 1);
+            let fraction = (source_position - before as f64) as f32;
+            samples[before] * (1.0 - fraction) + samples[after] * fraction
         })
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    /// Writes a 16-bit PCM WAV of `ch` channels at `rate`: channel c holds the value (c + 1) × 1000 on every frame.
-    fn wav(path: &std::path::Path, ch: u16, rate: u32, frames: u32) {
-        let data = frames * ch as u32 * 2;
-        let mut v = Vec::new();
-        v.extend(b"RIFF");
-        v.extend((36 + data).to_le_bytes());
-        v.extend(b"WAVEfmt ");
-        v.extend(16u32.to_le_bytes());
-        v.extend(1u16.to_le_bytes());
-        v.extend(ch.to_le_bytes());
-        v.extend(rate.to_le_bytes());
-        v.extend((rate * ch as u32 * 2).to_le_bytes());
-        v.extend((ch * 2).to_le_bytes());
-        v.extend(16u16.to_le_bytes());
-        v.extend(b"data");
-        v.extend(data.to_le_bytes());
+    /// Writes a 16-bit PCM (Pulse-Code Modulation) WAV of `ch` channels at `rate`: channel c holds the value (c + 1) × 1000 on every frame.
+    fn wav(path: &std::path::Path, channel_count: u16, rate: u32, frames: u32) {
+        let data_bytes = frames * channel_count as u32 * 2;
+        let mut file_bytes = Vec::new();
+        file_bytes.extend(b"RIFF");
+        file_bytes.extend((36 + data_bytes).to_le_bytes());
+        file_bytes.extend(b"WAVEfmt ");
+        file_bytes.extend(16u32.to_le_bytes());
+        file_bytes.extend(1u16.to_le_bytes());
+        file_bytes.extend(channel_count.to_le_bytes());
+        file_bytes.extend(rate.to_le_bytes());
+        file_bytes.extend((rate * channel_count as u32 * 2).to_le_bytes());
+        file_bytes.extend((channel_count * 2).to_le_bytes());
+        file_bytes.extend(16u16.to_le_bytes());
+        file_bytes.extend(b"data");
+        file_bytes.extend(data_bytes.to_le_bytes());
         for _ in 0..frames {
-            for c in 0..ch {
-                v.extend(((c as i16 + 1) * 1000).to_le_bytes());
+            for channel in 0..channel_count {
+                file_bytes.extend(((channel as i16 + 1) * 1000).to_le_bytes());
             }
         }
-        std::fs::write(path, v).unwrap();
+        std::fs::write(path, file_bytes).unwrap();
     }
 
     #[test]
     fn an_8_channel_file_keeps_its_8_channels() {
-        let p = std::env::temp_dir().join(format!("wbs-loops-test-{}.wav", std::process::id()));
-        wav(&p, 8, 48_000, 4800);
-        assert_eq!(super::info(&p), (0.1, 8));
-        let w = super::decode(&p, 48_000).unwrap();
-        assert_eq!((w.ch(), w.frames()), (8, 4800));
-        for c in 0..8 {
-            assert!((w.data[c][100] - (c as f32 + 1.0) * 1000.0 / 32768.0).abs() < 1e-6, "channel {}", c + 1);
+        let path = std::env::temp_dir().join(format!("wbs-loops-test-{}.wav", std::process::id()));
+        wav(&path, 8, 48_000, 4800);
+        assert_eq!(super::length_and_channels(&path), (0.1, 8));
+        let wide = super::decode(&path, 48_000).unwrap();
+        assert_eq!((wide.channel_count(), wide.frames()), (8, 4800));
+        for channel in 0..8 {
+            assert!((wide.data[channel][100] - (channel as f32 + 1.0) * 1000.0 / 32768.0).abs() < 1e-6, "channel {}", channel + 1);
         }
         // at 44.1 kHz: every channel to the same 48 kHz length
-        wav(&p, 6, 44_100, 44_100);
-        let w = super::decode(&p, 48_000).unwrap();
-        assert_eq!((w.ch(), w.frames()), (6, 48_000));
-        let _ = std::fs::remove_file(&p);
+        wav(&path, 6, 44_100, 44_100);
+        let wide = super::decode(&path, 48_000).unwrap();
+        assert_eq!((wide.channel_count(), wide.frames()), (6, 48_000));
+        let _ = std::fs::remove_file(&path);
     }
 }

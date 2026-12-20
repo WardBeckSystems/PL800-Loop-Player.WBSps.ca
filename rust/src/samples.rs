@@ -6,7 +6,7 @@
 //! saying one on track one, two on two … to 16, so there are 2 players playing these waves in a loop."
 //!
 //! - samples/count/NN-word.flac, made with ffmpeg's flite voice (slt), 48 kHz mono, 8 s each: track n speaks at second
-//!   (n − 1) mod 8, so the eight lanes of a PL800 count in turn, one a second, and loop without a seam.
+//!   (n − 1) modulo 8, so the eight lanes of a PL800 count in turn, one a second, and loop without a seam.
 //! - They are built into the Tap and written into the loop library (`WBS Count/1-8`, `WBS Count/9-16`) when they are
 //!   not there, so that a new install has something to play.
 //!
@@ -39,22 +39,22 @@ const FILES: [(&str, &[u8]); 16] = [
 ];
 
 /// Gives the library paths of set `k` (0: 1-8, 1: 9-16), in track order.
-pub(crate) fn set_paths(k: usize) -> Vec<String> {
-    FILES[k * 8..k * 8 + 8].iter().map(|(n, _)| format!("{FOLDER}/{}/{n}", SETS[k])).collect()
+pub(crate) fn set_paths(set_index: usize) -> Vec<String> {
+    FILES[set_index * 8..set_index * 8 + 8].iter().map(|(name, _)| format!("{FOLDER}/{}/{name}", SETS[set_index])).collect()
 }
 
 /// Writes the counting voices into the library `dir` where a file is missing (a file the user changed is kept).
 ///
 /// Why: a new install has something to play; a user who deletes the folder gets it back at the next start.
-pub(crate) fn seed(dir: &Path) {
-    for (i, (name, bytes)) in FILES.iter().enumerate() {
-        let d = dir.join(FOLDER).join(SETS[i / 8]);
-        let p = d.join(name);
-        if p.exists() {
+pub(crate) fn seed(folder: &Path) {
+    for (file_index, (name, bytes)) in FILES.iter().enumerate() {
+        let set_folder = folder.join(FOLDER).join(SETS[file_index / 8]);
+        let path = set_folder.join(name);
+        if path.exists() {
             continue;
         }
-        if let Err(e) = std::fs::create_dir_all(&d).and_then(|_| std::fs::write(&p, bytes)) {
-            wbs_log::warn("loops", &format!("{}: {e}", p.display()));
+        if let Err(error) = std::fs::create_dir_all(&set_folder).and_then(|_| std::fs::write(&path, bytes)) {
+            wbs_log::warn("loops", &format!("{}: {error}", path.display()));
             return;
         }
     }
@@ -66,16 +66,16 @@ mod tests {
 
     #[test]
     fn each_voice_is_eight_seconds_and_the_sets_name_them_in_order() {
-        let dir = std::env::temp_dir().join(format!("wbs-count-{}", std::process::id()));
-        seed(&dir);
-        for k in 0..2 {
-            for (i, p) in set_paths(k).iter().enumerate() {
-                let (secs, ch) = crate::decode::info(&dir.join(p));
-                assert_eq!(ch, 1, "{p}");
-                assert!((secs - 8.0).abs() < 0.01, "{p}: {secs} s");
-                assert!(p.contains(&format!("{:02}-", k * 8 + i + 1)), "{p}");
+        let folder = std::env::temp_dir().join(format!("wbs-count-{}", std::process::id()));
+        seed(&folder);
+        for set_index in 0..2 {
+            for (file_index, path) in set_paths(set_index).iter().enumerate() {
+                let (seconds, channel_count) = crate::decode::length_and_channels(&folder.join(path));
+                assert_eq!(channel_count, 1, "{path}");
+                assert!((seconds - 8.0).abs() < 0.01, "{path}: {seconds} s");
+                assert!(path.contains(&format!("{:02}-", set_index * 8 + file_index + 1)), "{path}");
             }
         }
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

@@ -34,7 +34,7 @@ impl Plugin for LoopsPlugin {
     /// Answers POST /api/loops.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/loops" => Some(loads_obj(body).and_then(|d| crate::post(&d)).map(|v| json_reply(&v))),
+            "/api/loops" => Some(loads_obj(body).and_then(|body_fields| crate::post(&body_fields)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -45,7 +45,7 @@ static APP: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "LOOPS", mod
 
 /// Plugs the loop players into the host, and starts them 3 s later.
 ///
-/// Why: the Tap calls each plugin at the start. The players must wait until the MXL engine is up.
+/// Why: the Tap calls each plugin at the start. The players must wait until the MXL (Media eXchange Layer) engine is up.
 pub fn plug() {
     wbs_plugin::register(&LoopsPlugin);
     wbs_plugin::path::provide(hop);
@@ -57,53 +57,53 @@ pub fn plug() {
     });
 }
 
-/// Gives the signal path of a PL800 flow: its files, started on one TAI sample. Its origin is the loop library.
+/// Gives the signal path of a PL800 flow: its files, started on one TAI (International Atomic Time) sample. Its origin is the loop library.
 ///
-/// Why: the path view and the signal map of the XTM explain where each flow comes from.
+/// Why: the path view and the signal map of the XTM (Ward-Beck XTM console) explain where each flow comes from.
 fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
-    let n: usize = flow.strip_prefix("wbs-loops-pl800-")?.parse().ok()?;
-    (1..=crate::MODS).contains(&n).then(|| hop_of(&crate::state(), n - 1))
+    let number: usize = flow.strip_prefix("wbs-loops-pl800-")?.parse().ok()?;
+    (1..=crate::MODULE_COUNT).contains(&number).then(|| hop_of(&crate::state(), number - 1))
 }
 
-/// Gives the hop of PL800 `m` (0-based) from state `s`: the files on its rows now (and the flow channels each takes
-/// once decoded) are in its step, so the path (and the SDP that prints it) changes when a row is filled or emptied.
+/// Gives the hop of PL800 `module_index` (0-based) from `state_now`: the files on its rows now (and the flow channels each takes
+/// once decoded) are in its step, so the path (and the SDP (Session Description Protocol) that prints it) changes when a row is filled or emptied.
 ///
 /// Why: `hop` and the test (host/tests/sdp_paths.rs, the SDP contract) use it.
-fn hop_of(s: &crate::State, m: usize) -> wbs_plugin::path::Hop {
-    let n = m + 1;
-    let p = &s.mods[m];
-    let lay = p.group.layout();
+fn hop_of(state_now: &crate::State, module_index: usize) -> wbs_plugin::path::Hop {
+    let number = module_index + 1;
+    let player = &state_now.players[module_index];
+    let layout = player.group.layout();
     let rows: Vec<String> = (0..crate::multi::FILES)
-        .filter(|&f| !p.rows[f].track.is_empty())
-        .map(|f| match lay[f] {
-            (first, count) if count > 0 => format!("ROW {} {} on ch {}-{}", f + 1, p.rows[f].track, first + 1, first + count),
-            _ => format!("ROW {} {}", f + 1, p.rows[f].track),
+        .filter(|&row_index| !player.rows[row_index].track.is_empty())
+        .map(|row_index| match layout[row_index] {
+            (first, count) if count > 0 => format!("ROW {} {} on ch {}-{}", row_index + 1, player.rows[row_index].track, first + 1, first + count),
+            _ => format!("ROW {} {}", row_index + 1, player.rows[row_index].track),
         })
         .collect();
     let held = if rows.is_empty() { "no file picked".to_string() } else { rows.join(", ") };
-    wbs_plugin::path::Hop::new().origin(format!("loop: PL800 {n}")).step(format!("PL800 #{n} multi-track loop player: up to eight files off the loop library ({held}), started on one TAI sample, their channels one after another, 16 channels 48 kHz"))
+    wbs_plugin::path::Hop::new().origin(format!("loop: PL800 {number}")).step(format!("PL800 #{number} multi-track loop player: up to eight files off the loop library ({held}), started on one TAI sample, their channels one after another, 16 channels 48 kHz"))
 }
 
 /// Gives the parameters of the PL800s for the registry: for each, PLAYING and LOOP, the keys that change them, and the
 /// track of each row.
 ///
-/// Why: IS-07, IS-12, the API card and LOGIC read and set the players through these parameters.
+/// Why: IS-07, IS-12, the API (Application Programming Interface) card and LOGIC read and set the players through these parameters.
 pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
-    const M: &str = "loops";
-    const A: &str = "/api/loops";
-    let mut v = Vec::new();
-    for m in 0..crate::MODS {
-        let (p, l, r) = (format!("loops/{}", m + 1), format!("PL800 {}", m + 1), format!("/modules/{m}"));
-        v.push(Param::boolean(M, format!("{p}/playing"), format!("{l} · PLAYING")).read(A, format!("{r}/playing")));
-        v.push(Param::action(M, format!("{p}/play"), format!("{l} · PLAY / STOP")).write(A, format!(r#"{{"play": {m}}}"#)).on_air());
-        v.push(Param::boolean(M, format!("{p}/loop"), format!("{l} · LOOP")).read(A, format!("{r}/loop")));
-        v.push(Param::action(M, format!("{p}/loop/toggle"), format!("{l} · LOOP KEY")).write(A, format!(r#"{{"loop": {m}}}"#)));
-        for f in 0..crate::multi::FILES {
-            v.push(Param::text(M, format!("{p}/{}/track", f + 1), format!("{l} ROW {} · TRACK", f + 1)).read(A, format!("{r}/files/{f}/name")));
+    const MODULE_NAME: &str = "loops";
+    const ROUTE: &str = "/api/loops";
+    let mut parameters = Vec::new();
+    for module_index in 0..crate::MODULE_COUNT {
+        let (path_prefix, label_prefix, status_prefix) = (format!("loops/{}", module_index + 1), format!("PL800 {}", module_index + 1), format!("/modules/{module_index}"));
+        parameters.push(Param::boolean(MODULE_NAME, format!("{path_prefix}/playing"), format!("{label_prefix} · PLAYING")).read(ROUTE, format!("{status_prefix}/playing")));
+        parameters.push(Param::action(MODULE_NAME, format!("{path_prefix}/play"), format!("{label_prefix} · PLAY / STOP")).write(ROUTE, format!(r#"{{"play": {module_index}}}"#)).on_air());
+        parameters.push(Param::boolean(MODULE_NAME, format!("{path_prefix}/loop"), format!("{label_prefix} · LOOP")).read(ROUTE, format!("{status_prefix}/loop")));
+        parameters.push(Param::action(MODULE_NAME, format!("{path_prefix}/loop/toggle"), format!("{label_prefix} · LOOP KEY")).write(ROUTE, format!(r#"{{"loop": {module_index}}}"#)));
+        for row_index in 0..crate::multi::FILES {
+            parameters.push(Param::text(MODULE_NAME, format!("{path_prefix}/{}/track", row_index + 1), format!("{label_prefix} ROW {} · TRACK", row_index + 1)).read(ROUTE, format!("{status_prefix}/files/{row_index}/name")));
         }
     }
-    v
+    parameters
 }
 
 #[cfg(test)]
@@ -113,37 +113,37 @@ mod tests {
     #[test]
     fn the_path_follows_what_is_added_and_taken() {
         use std::sync::Arc;
-        let words = |s: &crate::State| super::hop_of(s, 2).steps.join(" | ");
-        let mut s = crate::State::empty();
-        let empty = words(&s);
+        let words = |state_now: &crate::State| super::hop_of(state_now, 2).steps.join(" | ");
+        let mut state_now = crate::State::empty();
+        let empty = words(&state_now);
         assert!(empty.contains("no file picked"), "{empty}");
         // row 2 of PL800 3 takes a decoded 6-channel bed (no disk: as the decoder leaves it)
-        s.mods[2].rows[1].track = "Beds/crowd51.wav".into();
-        s.mods[2].group.files[1] = Some(Arc::new(crate::multi::Wide { data: vec![vec![0.0; 480]; 6] }));
-        let added = words(&s);
+        state_now.players[2].rows[1].track = "Beds/crowd51.wav".into();
+        state_now.players[2].group.files[1] = Some(Arc::new(crate::multi::Wide { data: vec![vec![0.0; 480]; 6] }));
+        let added = words(&state_now);
         assert!(added.contains("ROW 2 Beds/crowd51.wav on ch 1-6"), "{added}");
         // a second file goes after it
-        s.mods[2].rows[3].track = "Beds/stem.wav".into();
-        s.mods[2].group.files[3] = Some(Arc::new(crate::multi::Wide { data: vec![vec![0.0; 480]; 2] }));
-        assert!(words(&s).contains("ROW 4 Beds/stem.wav on ch 7-8"), "{}", words(&s));
+        state_now.players[2].rows[3].track = "Beds/stem.wav".into();
+        state_now.players[2].group.files[3] = Some(Arc::new(crate::multi::Wide { data: vec![vec![0.0; 480]; 2] }));
+        assert!(words(&state_now).contains("ROW 4 Beds/stem.wav on ch 7-8"), "{}", words(&state_now));
         // … and both are taken off again
-        for f in [1, 3] {
-            s.mods[2].rows[f] = Default::default();
-            s.mods[2].group.files[f] = None;
+        for row_index in [1, 3] {
+            state_now.players[2].rows[row_index] = Default::default();
+            state_now.players[2].group.files[row_index] = None;
         }
-        assert_eq!(words(&s), empty);
+        assert_eq!(words(&state_now), empty);
         assert!(super::hop("wbs-loops-pl800-3").is_some() && super::hop("wbs-loops-pl800-6").is_none());
     }
 
     #[test]
     fn every_parameter_reads_a_value_and_its_body_parses() {
-        let st = crate::status();
-        for p in super::params() {
-            if let Some((_, ptr)) = &p.get {
-                assert!(st.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
+        let status = crate::status();
+        for parameter in super::params() {
+            if let Some((_, pointer)) = &parameter.get {
+                assert!(status.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
             }
-            if p.set.is_some() {
-                p.body(&serde_json::Value::Null).unwrap_or_else(|e| panic!("{e}"));
+            if parameter.set.is_some() {
+                parameter.body(&serde_json::Value::Null).unwrap_or_else(|error| panic!("{error}"));
             }
         }
     }
@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn the_app_declares_itself() {
         wbs_plugin::shape::declare(&super::APP);
-        let a = wbs_plugin::shape::app_of("wbs-loops-pl800-5").unwrap();
-        assert_eq!((a.name, a.domain.name()), ("LOOPS", "PLAYOUT"), "wbs-loops-pl800-5");
+        let app = wbs_plugin::shape::app_of("wbs-loops-pl800-5").unwrap();
+        assert_eq!((app.name, app.domain.name()), ("LOOPS", "PLAYOUT"), "wbs-loops-pl800-5");
     }
 }
