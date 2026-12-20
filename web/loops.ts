@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The client of the PL800 Multi-track Loop Players. The TAP plays them (Loop-Player.WBSps.ca/rust, /api/loops).
+ * The client of the PL800 Multi-track Loop Players. The TAP (the Ward-Beck Audio Tap) plays them (Loop-Player.WBSps.ca/rust, /api/loops).
  *
  * It polls five times a second while a PL800 shows. It sends a change, and the answer of the TAP is the new state.
  *
@@ -27,21 +27,22 @@ export const MODS = 5;
 export const FILES = 8;
 
 /** Gives the folders of the library that hold files (a stem set: one pick fills the rows), with their file count. */
-export const folders = (lib: LoopTrack[]): { path: string; n: number }[] => {
-  const n = new Map<string, number>();
-  for (const t of lib) { const i = t.path.lastIndexOf('/'); if (i > 0) n.set(t.path.slice(0, i), (n.get(t.path.slice(0, i)) ?? 0) + 1); }
-  return [...n].sort((a, b) => a[0].localeCompare(b[0])).map(([path, k]) => ({ path, n: k }));
+export const folders = (library: LoopTrack[]): { path: string; n: number }[] => {
+  const counts = new Map<string, number>();
+  for (const track of library) { const slash = track.path.lastIndexOf('/'); if (slash > 0) counts.set(track.path.slice(0, slash), (counts.get(track.path.slice(0, slash)) ?? 0) + 1); }
+  return [...counts].sort((first, second) => first[0].localeCompare(second[0])).map(([path, count]) => ({ path, n: count }));
 };
 /** Gives an empty row. */
 const blankFile = (): LoopFile => ({ track: '', name: '', ch: 0, first: 1, count: 0, secs: 0, ready: false, error: '' });
 /** Gives the state with no TAP (nothing lit: the TAP holds the LOOP keys). Why: the rack draws before the first answer and when the TAP stops. */
 const blank = (): Loops => ({
   running: false, dir: '', library: [], error: '',
-  modules: Array.from({ length: MODS }, (_, m) => ({ flow: `wbs-loops-pl800-${m + 1}`, playing: false, loop: false, pos_s: 0, secs: 0, files: Array.from({ length: FILES }, blankFile) })),
+  modules: Array.from({ length: MODS }, (_, moduleIndex) => ({ flow: `wbs-loops-pl800-${moduleIndex + 1}`, playing: false, loop: false, pos_s: 0, secs: 0, files: Array.from({ length: FILES }, blankFile) })),
 });
 
 /** The poller and sender of /api/loops. Why: one client keeps one state for the five faces. */
 class LoopsClient {
+  /** The state (`s` is kept: src/views/carts-view.ts reads `loops.s`). */
   s: Loops = blank();
   online = false;
   /** Increases with each answer (for the lamps). `shape` changes only when more than the playheads changed. */
@@ -52,17 +53,17 @@ class LoopsClient {
   private busy = false;
 
   /** Adds a listener for a change of shape. Why: the view redraws only then. */
-  onChange(cb: () => void): void { this.listeners.add(cb); }
-  /** Polls only while `el` shows. Why: hidden views must not load the TAP ("lazy off screen"). */
-  watch(el: Element): void { this.timer.watch(el); }
+  onChange(callback: () => void): void { this.listeners.add(callback); }
+  /** Polls only while `element` shows. Why: hidden views must not load the TAP ("lazy off screen"). */
+  watch(element: Element): void { this.timer.watch(element); }
 
   /** Keeps a new state from the TAP and tells the listeners when its shape changed. */
-  private take(d: Partial<Loops>): void {
-    this.s = { ...blank(), ...d } as Loops;
+  private take(answer: Partial<Loops>): void {
+    this.s = { ...blank(), ...answer } as Loops;
     this.online = true;
     this.stamp++;
-    const shape = JSON.stringify([this.s.library, this.s.error, this.s.modules.map((m) => [m.loop, m.files.map((f) => [f.track, f.ready, f.error, f.first, f.count])])]);
-    if (shape !== this.shape) { this.shape = shape; this.listeners.forEach((cb) => cb()); }
+    const shape = JSON.stringify([this.s.library, this.s.error, this.s.modules.map((player) => [player.loop, player.files.map((file) => [file.track, file.ready, file.error, file.first, file.count])])]);
+    if (shape !== this.shape) { this.shape = shape; this.listeners.forEach((listener) => listener()); }
   }
 
   /** Gets /api/loops once. With no answer, the state goes blank and offline. */
@@ -72,7 +73,7 @@ class LoopsClient {
     try {
       this.take(await (await fetch(`${DAEMON}/api/loops`, { cache: 'no-store' })).json());
     } catch {
-      if (this.online || !this.shape) { this.online = false; this.s = blank(); this.shape = 'off'; this.stamp++; this.listeners.forEach((cb) => cb()); }
+      if (this.online || !this.shape) { this.online = false; this.s = blank(); this.shape = 'off'; this.stamp++; this.listeners.forEach((listener) => listener()); }
     } finally {
       this.busy = false;
     }
@@ -82,8 +83,8 @@ class LoopsClient {
   async send(body: Record<string, unknown>): Promise<void> {
     if (!this.online) return;
     try {
-      const r = await fetch(`${DAEMON}/api/loops`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (r.ok) this.take(await r.json());
+      const response = await fetch(`${DAEMON}/api/loops`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (response.ok) this.take(await response.json());
     } catch { /* The next poll gives the state. */ }
   }
 }
