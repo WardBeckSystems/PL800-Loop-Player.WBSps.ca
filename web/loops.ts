@@ -23,7 +23,7 @@ export interface LoopTrack { path: string; name: string; secs: number; ch: numbe
 export interface Loops { running: boolean; dir: string; library: LoopTrack[]; modules: LoopPlayer[]; error: string }
 
 /** The number of PL800s (CARTS rack 2) and of rows on each. */
-export const MODS = 5;
+export const MODULE_COUNT = 5;
 export const FILES = 8;
 
 /** Gives the folders of the library that hold files (a stem set: one pick fills the rows), with their file count. */
@@ -37,13 +37,13 @@ const blankFile = (): LoopFile => ({ track: '', name: '', ch: 0, first: 1, count
 /** Gives the state with no TAP (nothing lit: the TAP holds the LOOP keys). Why: the rack draws before the first answer and when the TAP stops. */
 const blank = (): Loops => ({
   running: false, dir: '', library: [], error: '',
-  modules: Array.from({ length: MODS }, (_, moduleIndex) => ({ flow: `wbs-loops-pl800-${moduleIndex + 1}`, playing: false, loop: false, pos_s: 0, secs: 0, files: Array.from({ length: FILES }, blankFile) })),
+  modules: Array.from({ length: MODULE_COUNT }, (_, moduleIndex) => ({ flow: `wbs-loops-pl800-${moduleIndex + 1}`, playing: false, loop: false, pos_s: 0, secs: 0, files: Array.from({ length: FILES }, blankFile) })),
 });
 
 /** The poller and sender of /api/loops. Why: one client keeps one state for the five faces. */
 class LoopsClient {
-  /** The state (`s` is kept: src/views/carts-view.ts reads `loops.s`). */
-  s: Loops = blank();
+  /** The state. */
+  state: Loops = blank();
   online = false;
   /** Increases with each answer (for the lamps). `shape` changes only when more than the playheads changed. */
   stamp = 0;
@@ -59,10 +59,10 @@ class LoopsClient {
 
   /** Keeps a new state from the TAP and tells the listeners when its shape changed. */
   private take(answer: Partial<Loops>): void {
-    this.s = { ...blank(), ...answer } as Loops;
+    this.state = { ...blank(), ...answer } as Loops;
     this.online = true;
     this.stamp++;
-    const shape = JSON.stringify([this.s.library, this.s.error, this.s.modules.map((player) => [player.loop, player.files.map((file) => [file.track, file.ready, file.error, file.first, file.count])])]);
+    const shape = JSON.stringify([this.state.library, this.state.error, this.state.modules.map((player) => [player.loop, player.files.map((file) => [file.track, file.ready, file.error, file.first, file.count])])]);
     if (shape !== this.shape) { this.shape = shape; this.listeners.forEach((listener) => listener()); }
   }
 
@@ -73,7 +73,7 @@ class LoopsClient {
     try {
       this.take(await (await fetch(`${DAEMON}/api/loops`, { cache: 'no-store' })).json());
     } catch {
-      if (this.online || !this.shape) { this.online = false; this.s = blank(); this.shape = 'off'; this.stamp++; this.listeners.forEach((listener) => listener()); }
+      if (this.online || !this.shape) { this.online = false; this.state = blank(); this.shape = 'off'; this.stamp++; this.listeners.forEach((listener) => listener()); }
     } finally {
       this.busy = false;
     }

@@ -35,14 +35,14 @@ const clock = (seconds: number): string => {
 
 /** Draws PL800 `moduleIndex` (0-based); `rackBreak`: it starts a new rack. Why: the CARTS view draws five. */
 export function pl800Html(moduleIndex: number, rackBreak = false): string {
-  const player = loops.s.modules[moduleIndex]!, on = loops.online;
+  const player = loops.state.modules[moduleIndex]!, on = loops.online;
   const rows = player.files.map((file, rowIndex) => {
     const what = file.track ? `${file.name} · ${file.ch} ch${file.count < file.ch ? ` (${file.count} fit)` : ''}${file.error ? ` · ${file.error}` : ''}` : 'empty: click to pick a file';
     const channels = file.track && file.count ? (file.count === 1 ? `${file.first}` : `${file.first}-${file.first + file.count - 1}`) : '';
     return `<div class="pl8-row"><span class="dm-name pl8-scr" role="button" tabindex="0" aria-haspopup="listbox" data-pl8-pick="${moduleIndex}:${rowIndex}" aria-label="${escapeHtml(`PL800 #${moduleIndex + 1} row ${rowIndex + 1}: ${what}`)}" title="${escapeHtml(what)}"></span><span class="pl8-ch" title="${escapeHtml(channels ? `flow channels ${channels}` : '')}">${channels}</span></div>`;
   }).join('');
   return `<section class="wbs-mod pl800-mod" data-pl8="${moduleIndex}" data-rack-units="2"${rackBreak ? ' data-rack-break="rack"' : ''} aria-label="PL800 multi-track loop player #${moduleIndex + 1}" title="${escapeHtml(`PL800 #${moduleIndex + 1}: up to ${FILES} files started on one sample, on ${player.flow} (16 channels)${on ? '' : ' · start the Ward-Beck Audio Tap: it plays the loops'}`)}">
-    <div class="wbs-mod-top"><span>WBS</span><button type="button" class="wbs-screw pl8-screw" data-pl8-rescan="${moduleIndex}" aria-label="RESCAN the loop library" title="${escapeHtml(`RESCAN the loop library (${loops.s.dir || 'the TAP\'s ~/Music/Loops'})`)}"${on ? '' : ' disabled'}></button><span>PL800</span></div>
+    <div class="wbs-mod-top"><span>WBS</span><button type="button" class="wbs-screw pl8-screw" data-pl8-rescan="${moduleIndex}" aria-label="RESCAN the loop library" title="${escapeHtml(`RESCAN the loop library (${loops.state.dir || 'the TAP\'s ~/Music/Loops'})`)}"${on ? '' : ' disabled'}></button><span>PL800</span></div>
     <div class="pl8-eye"><canvas data-pl8-eye="${moduleIndex}" role="img" aria-label="${escapeHtml(`PL800 #${moduleIndex + 1}: the eight-channel audio flux capacitor of ${player.flow}`)}"></canvas></div>
     <div class="pl8-rows">${rows}</div>
     <div class="pl8-foot">
@@ -58,7 +58,7 @@ export function pl800Html(moduleIndex: number, rackBreak = false): string {
 
 /** Updates the screens and PLAY of PL800 `moduleIndex` after each answer of the TAP. Why: a full redraw each poll costs too much. */
 export function paintPl800(root: ParentNode, moduleIndex: number): void {
-  const player = loops.s.modules[moduleIndex]!;
+  const player = loops.state.modules[moduleIndex]!;
   const ink = player.playing ? 'green' : 'red';
   player.files.forEach((file, rowIndex) => {
     const text = file.track ? (file.ready || file.error ? file.name : 'LOADING') : '';
