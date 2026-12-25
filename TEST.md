@@ -14,7 +14,10 @@ The plugin (`rust/`, crate `wbs-loops` in the Audio Tap's workspace): `cargo tes
 - **an_8_channel_file_keeps_its_8_channels**: an 8-channel WAV decodes with its 8 channels apart; a 6-channel
   44.1 kHz WAV comes out 6 channels at 48 kHz, one length.
 - **play_starts_the_group_ahead_together_and_again_stops_it**, **devices_list_five_players**,
-  **every_parameter_reads_a_value_and_its_body_parses**.
+  **a_folder_fills_the_rows_from_the_one_picked_in_name_order**.
+- **the_path_follows_what_is_added_and_taken**, **every_parameter_reads_a_value_and_its_body_parses**,
+  **the_app_declares_itself**.
+- **each_voice_is_eight_seconds_and_the_sets_name_them_in_order**: the built-in counting voices.
 
 Face, from the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca), where this repo is a submodule):
 
@@ -28,7 +31,7 @@ It runs what [test/module-test.json](test/module-test.json) lists: links, the XT
 ## By hand
 
 Put two 8-channel WAV files of one length into `~/Music/Loops` on the Tap's machine. Open the XTM, PLAYOUT ▸ CARTS,
-bucket 2.
+bucket 1.
 
 1. On PL800 1, click the top screw (RESCAN), then pick the files on rows 1 and 2: each shows its name; 1-8 and 9-16
    beside them.
@@ -36,3 +39,7 @@ bucket 2.
 3. Let it go round: no click at the seam.
 4. LOOP off: it stops at the end of the pass.
 5. With the same file on both rows, sum channel 1 against channel 9 out of phase: silence, loop after loop.
+
+## Last test by hand
+
+Not recorded.
