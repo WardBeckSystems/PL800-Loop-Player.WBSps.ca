@@ -304,6 +304,14 @@ This repository does not install alone.
 - **Face:** the XTM build (`npm run build` in the XTM) contains it. The XTM maintainer publishes the XTM with
   `python3 deploy.py`.
 
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
 ## Licence
 
 Apache License 2.0. Copyright (c) 2016 Tony Kuzub, contributor and maintainer. Ward-Beck Systems is a trademark.
