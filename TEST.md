@@ -2,6 +2,10 @@
 
 ## Automated
 
+From a clone of this repository alone: `node test/run.mjs` (it fetches the shell that
+[module-interface.json](module-interface.json) names and writes `test/results/`; the guide is "Test a module" in the XTM's
+[docs/SDK.md](https://github.com/WardBeckSystems/XTM.WBSps.ca/blob/main/docs/SDK.md#test-a-module)).
+
 The plugin (`rust/`, crate `wbs-loops` in the Audio Tap's workspace): `cargo test -p wbs-loops`.
 
 - **two_8_channel_files_stay_sample_aligned_for_10_loops** (the done-when of XTM.WBSps.ca#134): two 8-channel files
