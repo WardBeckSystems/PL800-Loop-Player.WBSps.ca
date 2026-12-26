@@ -21,9 +21,8 @@
 
 import { loops, FILES } from './loops';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
-/** Escapes text for HTML (HyperText Markup Language). */
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 /** The characters of each row's screen. */
 export const PL800_SCREEN_COLUMNS = 12;
 
@@ -39,11 +38,11 @@ export function pl800Html(moduleIndex: number, rackBreak = false): string {
   const rows = player.files.map((file, rowIndex) => {
     const what = file.track ? `${file.name} · ${file.ch} ch${file.count < file.ch ? ` (${file.count} fit)` : ''}${file.error ? ` · ${file.error}` : ''}` : 'empty: click to pick a file';
     const channels = file.track && file.count ? (file.count === 1 ? `${file.first}` : `${file.first}-${file.first + file.count - 1}`) : '';
-    return `<div class="pl8-row"><span class="dm-name pl8-scr" role="button" tabindex="0" aria-haspopup="listbox" data-pl8-pick="${moduleIndex}:${rowIndex}" aria-label="${escapeHtml(`PL800 #${moduleIndex + 1} row ${rowIndex + 1}: ${what}`)}" title="${escapeHtml(what)}"></span><span class="pl8-ch" title="${escapeHtml(channels ? `flow channels ${channels}` : '')}">${channels}</span></div>`;
+    return `<div class="pl8-row"><span class="dm-name pl8-scr" role="button" tabindex="0" aria-haspopup="listbox" data-pl8-pick="${moduleIndex}:${rowIndex}" aria-label="${escapeMarkup(`PL800 #${moduleIndex + 1} row ${rowIndex + 1}: ${what}`)}" title="${escapeMarkup(what)}"></span><span class="pl8-ch" title="${escapeMarkup(channels ? `flow channels ${channels}` : '')}">${channels}</span></div>`;
   }).join('');
-  return `<section class="wbs-mod pl800-mod" data-pl8="${moduleIndex}" data-rack-units="2"${rackBreak ? ' data-rack-break="rack"' : ''} aria-label="PL800 multi-track loop player #${moduleIndex + 1}" title="${escapeHtml(`PL800 #${moduleIndex + 1}: up to ${FILES} files started on one sample, on ${player.flow} (16 channels)${on ? '' : ' · start the Ward-Beck Audio Tap: it plays the loops'}`)}">
-    <div class="wbs-mod-top"><span>WBS</span><button type="button" class="wbs-screw pl8-screw" data-pl8-rescan="${moduleIndex}" aria-label="RESCAN the loop library" title="${escapeHtml(`RESCAN the loop library (${loops.state.dir || 'the TAP\'s ~/Music/Loops'})`)}"${on ? '' : ' disabled'}></button><span>PL800</span></div>
-    <div class="pl8-eye"><canvas data-pl8-eye="${moduleIndex}" role="img" aria-label="${escapeHtml(`PL800 #${moduleIndex + 1}: the eight-channel audio flux capacitor of ${player.flow}`)}"></canvas></div>
+  return `<section class="wbs-mod pl800-mod" data-pl8="${moduleIndex}" data-rack-units="2"${rackBreak ? ' data-rack-break="rack"' : ''} aria-label="PL800 multi-track loop player #${moduleIndex + 1}" title="${escapeMarkup(`PL800 #${moduleIndex + 1}: up to ${FILES} files started on one sample, on ${player.flow} (16 channels)${on ? '' : ' · start the Ward-Beck Audio Tap: it plays the loops'}`)}">
+    <div class="wbs-mod-top"><span>WBS</span><button type="button" class="wbs-screw pl8-screw" data-pl8-rescan="${moduleIndex}" aria-label="RESCAN the loop library" title="${escapeMarkup(`RESCAN the loop library (${loops.state.dir || 'the TAP\'s ~/Music/Loops'})`)}"${on ? '' : ' disabled'}></button><span>PL800</span></div>
+    <div class="pl8-eye"><canvas data-pl8-eye="${moduleIndex}" role="img" aria-label="${escapeMarkup(`PL800 #${moduleIndex + 1}: the eight-channel audio flux capacitor of ${player.flow}`)}"></canvas></div>
     <div class="pl8-rows">${rows}</div>
     <div class="pl8-foot">
       <span class="dm-name pl8-time" data-pl8-time="${moduleIndex}" aria-live="off"></span>
