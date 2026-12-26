@@ -58,6 +58,8 @@ Put your files in `~/Music/Loops` on the computer of the Audio Tap. Open **PLAYO
 - The files take the channels of the flow from the top row down. The numbers beside each screen show them.
 - A shorter file repeats under the longest one.
 
+The library of each row also lists the sample tracks (`SHLOCK/`). No row takes one by itself.
+
 ## Controls
 
 | Control      | What it does |

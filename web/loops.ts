@@ -14,20 +14,20 @@ import { tapBase } from '../../src/core/tap-base';
 const DAEMON = tapBase();
 
 /** One row as /api/loops gives it: its file, its channels and where they land on the flow (first, count). */
-export interface LoopFile { track: string; name: string; ch: number; first: number; count: number; secs: number; ready: boolean; error: string }
+export interface LoopFile { track: string; name: string; 'ch': number; first: number; count: number; 'secs': number; ready: boolean; error: string }
 /** One PL800: its 16-channel flow, PLAY and LOOP, the time into its pass and the pass length, and its eight rows. */
-export interface LoopPlayer { flow: string; playing: boolean; loop: boolean; pos_s: number; secs: number; files: LoopFile[] }
+export interface LoopPlayer { flow: string; playing: boolean; loop: boolean; 'pos_s': number; 'secs': number; files: LoopFile[] }
 /** One file of the loop library. */
-export interface LoopTrack { path: string; name: string; secs: number; ch: number }
+export interface LoopTrack { path: string; name: string; 'secs': number; 'ch': number }
 /** The whole state of GET /api/loops. */
-export interface Loops { running: boolean; dir: string; library: LoopTrack[]; modules: LoopPlayer[]; error: string }
+export interface Loops { running: boolean; 'dir': string; library: LoopTrack[]; modules: LoopPlayer[]; error: string; samples?: { state: string } }
 
 /** The number of PL800s (CARTS rack 2) and of rows on each. */
 export const MODULE_COUNT = 5;
 export const FILES = 8;
 
 /** Gives the folders of the library that hold files (a stem set: one pick fills the rows), with their file count. */
-export const folders = (library: LoopTrack[]): { path: string; n: number }[] => {
+export const folders = (library: LoopTrack[]): { path: string; 'n': number }[] => {
   const counts = new Map<string, number>();
   for (const track of library) { const slash = track.path.lastIndexOf('/'); if (slash > 0) counts.set(track.path.slice(0, slash), (counts.get(track.path.slice(0, slash)) ?? 0) + 1); }
   return [...counts].sort((first, second) => first[0].localeCompare(second[0])).map(([path, count]) => ({ path, n: count }));
@@ -64,6 +64,8 @@ class LoopsClient {
     this.stamp++;
     const shape = JSON.stringify([this.state.library, this.state.error, this.state.modules.map((player) => [player.loop, player.files.map((file) => [file.track, file.ready, file.error, file.first, file.count])])]);
     if (shape !== this.shape) { this.shape = shape; this.listeners.forEach((listener) => listener()); }
+    // the rack is on screen (the client polls only then): the TAP fetches its sample tracks
+    if (this.state.samples?.state === 'idle') void this.send({ samples: true });
   }
 
   /** Gets /api/loops once. With no answer, the state goes blank and offline. */
