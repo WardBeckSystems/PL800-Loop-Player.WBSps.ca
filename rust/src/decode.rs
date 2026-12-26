@@ -9,12 +9,14 @@
 
 use crate::multi::{Wide, CHANNELS};
 use std::fs::File;
+use std::io::Cursor;
 use std::path::Path;
+use std::sync::Arc;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
 use symphonia::core::errors::Error;
 use symphonia::core::formats::{FormatOptions, FormatReader};
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
@@ -24,7 +26,12 @@ pub const EXTENSIONS: [&str; 10] = ["wav", "wave", "aif", "aiff", "flac", "mp3",
 /// Opens a file and probes its container. Why: `seconds` and `decode` both need the format reader.
 fn open(path: &Path) -> Result<Box<dyn FormatReader>, String> {
     let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    let media_source = MediaSourceStream::new(Box::new(file), Default::default());
+    probe(Box::new(file), path)
+}
+
+/// Probes the container of `source`; `path` gives the extension and names the file in an error.
+fn probe(source: Box<dyn MediaSource>, path: &Path) -> Result<Box<dyn FormatReader>, String> {
+    let media_source = MediaSourceStream::new(source, Default::default());
     let mut hint = Hint::new();
     if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
         hint.with_extension(extension);
@@ -53,7 +60,24 @@ pub fn length_and_channels(path: &Path) -> (f64, usize) {
 ///
 /// Why: a loop plays from memory, so that the write loop never waits for the disk; its channels stay apart.
 pub fn decode(path: &Path, rate: u32) -> Result<Wide, String> {
-    let mut reader = open(path)?;
+    decode_reader(open(path)?, path, rate)
+}
+
+/// Decodes a file that is in memory (a sample track), as `decode` does.
+pub fn decode_bytes(file: Arc<Vec<u8>>, path: &Path, rate: u32) -> Result<Wide, String> {
+    decode_reader(probe(Box::new(Cursor::new(Shared(file))), path)?, path, rate)
+}
+
+/// The bytes of a shared file, for a Cursor. Why: a decode reads the one copy in memory.
+struct Shared(Arc<Vec<u8>>);
+impl AsRef<[u8]> for Shared {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+/// Reads all the audio of `reader`.
+fn decode_reader(mut reader: Box<dyn FormatReader>, path: &Path, rate: u32) -> Result<Wide, String> {
     let track = reader.tracks().iter().find(|candidate| candidate.codec_params.codec != CODEC_TYPE_NULL).ok_or("no audio track")?;
     let id = track.id;
     let mut decoder = symphonia::default::get_codecs()

@@ -45,6 +45,7 @@ pub(crate) fn lay(state_now: &mut State) {
                 state_now.players[module_index].group.files[row_index] = state_now.decoded(&track);
             }
             if state_now.players[module_index].group.files[row_index].is_none() {
+                state_now.players[module_index].rows[row_index].error.clear();
                 want.push(track);
             }
         }
@@ -57,7 +58,12 @@ pub(crate) fn lay(state_now: &mut State) {
         std::thread::Builder::new()
             .name("loops-decode".into())
             .spawn(move || {
-                let decoded = decode::decode(&full, SAMPLE_RATE);
+                // a file of the user comes first; a sample track comes from memory
+                let decoded = if !full.is_file() && wbs_samples::is_sample(&track) {
+                    wbs_samples::fetch(&track).and_then(|file| decode::decode_bytes(file, &full, SAMPLE_RATE))
+                } else {
+                    decode::decode(&full, SAMPLE_RATE)
+                };
                 decoding().remove(&track);
                 let mut state_now = state();
                 let decoded = decoded.map(Arc::new);

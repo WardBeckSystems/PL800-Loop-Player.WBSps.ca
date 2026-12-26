@@ -25,7 +25,12 @@ pub fn status() -> Value {
 
 /// Gives the state of `s` at TAI (International Atomic Time) sample `now`. Why: `status` and the tests.
 fn status_at(state_now: &State, now: u64) -> Value {
-    let name_of = |path: &str| state_now.library.iter().find(|item| item.path == path).map(|item| item.name.clone()).unwrap_or_else(|| Path::new(path).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default());
+    let samples = wbs_samples::tracks();
+    // the files of the user, then the sample tracks (stereo) that no file of the user takes the place of
+    let library: Vec<Value> = state_now.library.iter().map(|item| json!({"path": item.path, "name": item.name, "secs": item.seconds, "ch": item.channel_count}))
+        .chain(samples.iter().filter(|track| !state_now.library.iter().any(|item| item.path == track.path)).map(|track| json!({"path": track.path, "name": track.name, "secs": 0.0, "ch": 2})))
+        .collect();
+    let name_of = |path: &str| state_now.library.iter().find(|item| item.path == path).map(|item| item.name.clone()).or_else(|| samples.iter().find(|track| track.path == path).map(|track| track.name.clone())).unwrap_or_else(|| Path::new(path).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default());
     let library_entry = |path: &str| state_now.library.iter().find(|item| item.path == path).map(|item| (item.seconds, item.channel_count)).unwrap_or((0.0, 0));
     let modules: Vec<Value> = state_now
         .players
@@ -54,7 +59,8 @@ fn status_at(state_now: &State, now: u64) -> Value {
     json!({
         "running": STARTED.load(Ordering::Acquire),
         "dir": state_now.library_folder.to_string_lossy(),
-        "library": state_now.library.iter().map(|item| json!({"path": item.path, "name": item.name, "secs": item.seconds, "ch": item.channel_count})).collect::<Vec<_>>(),
+        "library": library,
+        "samples": wbs_samples::status(),
         "modules": modules,
         "error": state_now.error,
     })
@@ -102,6 +108,14 @@ fn module(value: &Value) -> Result<usize, String> {
 ///
 /// Why: each key and pick on the PL800 faces comes here. Rows and LOOP keys are saved at once.
 pub fn post(body_fields: &Map<String, Value>) -> Result<Value, String> {
+    // the page shows the CARTS rack, or RESCAN: fetch the sample tracks, and try again the rows that did not get theirs
+    if body_fields.get("samples").or_else(|| body_fields.get("rescan")).and_then(Value::as_bool) == Some(true) {
+        wbs_samples::request();
+        let mut state_now = state();
+        if state_now.players.iter().flat_map(|player| &player.rows).any(|row| !row.error.is_empty() && wbs_samples::is_sample(&row.track)) {
+            lay(&mut state_now);
+        }
+    }
     if body_fields.get("rescan").and_then(Value::as_bool) == Some(true) {
         let folder = state().library_folder.clone();
         let library = scan(&folder); // outside the lock: it opens every file
@@ -123,7 +137,7 @@ fn post_at(state_now: &mut State, body_fields: &Map<String, Value>, now: u64) ->
         let module_index = module(&pair[0])?;
         let row_index = pair[1].as_u64().filter(|row_index| (*row_index as usize) < FILES).ok_or("assign: a row 0-7")? as usize;
         let track = body_fields.get("track").and_then(Value::as_str).ok_or("track: a library path (\"\" empties the row)")?.to_string();
-        if !track.is_empty() && !state_now.library.iter().any(|item| item.path == track) {
+        if !track.is_empty() && !state_now.library.iter().any(|item| item.path == track) && !wbs_samples::tracks().iter().any(|sample| sample.path == track) {
             return Err(format!("{track} is not in the library"));
         }
         let player = &mut state_now.players[module_index];
@@ -141,7 +155,10 @@ fn post_at(state_now: &mut State, body_fields: &Map<String, Value>, now: u64) ->
         let module_index = module(&pair[0])?;
         let first_row = pair[1].as_u64().filter(|row_index| (*row_index as usize) < FILES).ok_or("assign_folder: a row 0-7")? as usize;
         let folder = body_fields.get("folder").and_then(Value::as_str).ok_or("folder: a library folder")?.trim_end_matches('/').to_string();
-        let files: Vec<String> = state_now.library.iter().filter(|item| item.path.rsplit_once('/').map(|(parent, _)| parent) == Some(folder.as_str())).map(|item| item.path.clone()).collect();
+        let mut files: Vec<String> = state_now.library.iter().filter(|item| item.path.rsplit_once('/').map(|(parent, _)| parent) == Some(folder.as_str())).map(|item| item.path.clone()).collect();
+        if folder == wbs_samples::FOLDER {
+            files.extend(wbs_samples::tracks().into_iter().map(|sample| sample.path).filter(|path| !state_now.library.iter().any(|item| &item.path == path)));
+        }
         if files.is_empty() {
             return Err(format!("{folder}: no audio file in that folder"));
         }
