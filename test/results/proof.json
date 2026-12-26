@@ -1,0 +1,135 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:35:20Z",
+   "fingerprint": "a4f1c35dab3cfd5715be6cfa4014fefe31a8b2485b44a4c1497a0ec43509d08a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "dcabbba42d86d9a9790f27951673712901de234a",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "0a8379a5325a"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:35:20Z",
+   "fingerprint": "a4f1c35dab3cfd5715be6cfa4014fefe31a8b2485b44a4c1497a0ec43509d08a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "dcabbba42d86d9a9790f27951673712901de234a",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "0a8379a5325a"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "1 view(s) as stored",
+   "date": "2026-12-26T13:35:20Z",
+   "fingerprint": "a4f1c35dab3cfd5715be6cfa4014fefe31a8b2485b44a4c1497a0ec43509d08a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "dcabbba42d86d9a9790f27951673712901de234a",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "0a8379a5325a"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 21 links, external skipped",
+   "date": "2026-12-26T13:35:20Z",
+   "fingerprint": "a4f1c35dab3cfd5715be6cfa4014fefe31a8b2485b44a4c1497a0ec43509d08a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "dcabbba42d86d9a9790f27951673712901de234a",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "0a8379a5325a"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:35:20Z",
+   "fingerprint": "a4f1c35dab3cfd5715be6cfa4014fefe31a8b2485b44a4c1497a0ec43509d08a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "dcabbba42d86d9a9790f27951673712901de234a",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "0a8379a5325a"
+  }
+ },
+ "sets": {
+  "0a8379a5325a": [
+   "Loop-Player.WBSps.ca/.github/workflows/links.yml",
+   "Loop-Player.WBSps.ca/.gitignore",
+   "Loop-Player.WBSps.ca/LICENSE",
+   "Loop-Player.WBSps.ca/NOTICE",
+   "Loop-Player.WBSps.ca/README.md",
+   "Loop-Player.WBSps.ca/TEST.md",
+   "Loop-Player.WBSps.ca/docs/bucket.png",
+   "Loop-Player.WBSps.ca/docs/front.png",
+   "Loop-Player.WBSps.ca/docs/pcb.png",
+   "Loop-Player.WBSps.ca/midi/README.md",
+   "Loop-Player.WBSps.ca/midi/profile.json",
+   "Loop-Player.WBSps.ca/module-interface.json",
+   "Loop-Player.WBSps.ca/module.json",
+   "Loop-Player.WBSps.ca/rust/Cargo.toml",
+   "Loop-Player.WBSps.ca/rust/build.rs",
+   "Loop-Player.WBSps.ca/rust/examples/use_it.rs",
+   "Loop-Player.WBSps.ca/rust/samples/count/01-one.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/02-two.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/03-three.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/04-four.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/05-five.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/06-six.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/07-seven.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/08-eight.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/09-nine.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/10-ten.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/11-eleven.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/12-twelve.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/13-thirteen.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/14-fourteen.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/15-fifteen.flac",
+   "Loop-Player.WBSps.ca/rust/samples/count/16-sixteen.flac",
+   "Loop-Player.WBSps.ca/rust/src/api.rs",
+   "Loop-Player.WBSps.ca/rust/src/decode.rs",
+   "Loop-Player.WBSps.ca/rust/src/lib.rs",
+   "Loop-Player.WBSps.ca/rust/src/multi.rs",
+   "Loop-Player.WBSps.ca/rust/src/player.rs",
+   "Loop-Player.WBSps.ca/rust/src/plugin.rs",
+   "Loop-Player.WBSps.ca/rust/src/samples.rs",
+   "Loop-Player.WBSps.ca/rust/src/store.rs",
+   "Loop-Player.WBSps.ca/test/golden/carts-2.json",
+   "Loop-Player.WBSps.ca/test/module-test.json",
+   "Loop-Player.WBSps.ca/test/run.mjs",
+   "Loop-Player.WBSps.ca/web/PL800.ts",
+   "Loop-Player.WBSps.ca/web/loops.ts",
+   "Loop-Player.WBSps.ca/web/pl800.css"
+  ]
+ }
+}
