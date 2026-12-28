@@ -1,0 +1,98 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "PL800",
+   "title": "Loop Player (five modules of eight files)",
+   "plugin": "loops",
+   "source": [
+    "rust/src/multi.rs",
+    "rust/src/player.rs",
+    "rust/src/decode.rs"
+   ],
+   "blocks": [
+    {
+     "id": "files",
+     "label": "8 FILES",
+     "role": "input",
+     "does": "Files of the library, decoded to memory",
+     "parameters": [
+      "loops/N/N/track"
+     ]
+    },
+    {
+     "id": "resample",
+     "label": "RESAMPLE",
+     "role": "processor",
+     "does": "To 48 kHz by linear interpolation"
+    },
+    {
+     "id": "play",
+     "label": "PLAY",
+     "role": "control",
+     "does": "All files start on one sample of the TAI (International Atomic Time) media clock",
+     "parameters": [
+      "loops/N/play",
+      "loops/N/playing"
+     ]
+    },
+    {
+     "id": "loop",
+     "label": "LOOP",
+     "role": "switch",
+     "does": "On: repeats; off: ends at the end of the longest file; a shorter file wraps on its own length",
+     "parameters": [
+      "loops/N/loop",
+      "loops/N/loop/toggle"
+     ]
+    },
+    {
+     "id": "render",
+     "label": "SAMPLE LOCKED READ",
+     "role": "generator",
+     "does": "Position = time since start modulo each file's length"
+    },
+    {
+     "id": "layout",
+     "label": "CHANNEL LAYOUT",
+     "role": "mixer",
+     "does": "The files take the next channels in turn, 16 in all; more are cut off"
+    },
+    {
+     "id": "output",
+     "label": "PL800 OUT",
+     "role": "output",
+     "does": "One 16 channel flow per module, unity gain, no meters"
+    }
+   ],
+   "connections": [
+    [
+     "files",
+     "resample"
+    ],
+    [
+     "resample",
+     "render"
+    ],
+    [
+     "render",
+     "layout"
+    ],
+    [
+     "layout",
+     "output"
+    ],
+    [
+     "play",
+     "render",
+     "control"
+    ],
+    [
+     "loop",
+     "render",
+     "control"
+    ]
+   ]
+  }
+ ]
+}

@@ -30,7 +30,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -52,6 +53,90 @@
         {
           "path": "loops/N/playing",
           "kind": "bool"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "PL800/files",
+          "label": "8 FILES",
+          "role": "input",
+          "parameters": [
+            "loops/N/N/track"
+          ]
+        },
+        {
+          "name": "PL800/resample",
+          "label": "RESAMPLE",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "PL800/play",
+          "label": "PLAY",
+          "role": "control",
+          "parameters": [
+            "loops/N/play",
+            "loops/N/playing"
+          ]
+        },
+        {
+          "name": "PL800/loop",
+          "label": "LOOP",
+          "role": "switch",
+          "parameters": [
+            "loops/N/loop",
+            "loops/N/loop/toggle"
+          ]
+        },
+        {
+          "name": "PL800/render",
+          "label": "SAMPLE LOCKED READ",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "PL800/layout",
+          "label": "CHANNEL LAYOUT",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "PL800/output",
+          "label": "PL800 OUT",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "PL800/files",
+          "destination": "PL800/resample",
+          "control": false
+        },
+        {
+          "source": "PL800/resample",
+          "destination": "PL800/render",
+          "control": false
+        },
+        {
+          "source": "PL800/render",
+          "destination": "PL800/layout",
+          "control": false
+        },
+        {
+          "source": "PL800/layout",
+          "destination": "PL800/output",
+          "control": false
+        },
+        {
+          "source": "PL800/play",
+          "destination": "PL800/render",
+          "control": true
+        },
+        {
+          "source": "PL800/loop",
+          "destination": "PL800/render",
+          "control": true
         }
       ]
     }

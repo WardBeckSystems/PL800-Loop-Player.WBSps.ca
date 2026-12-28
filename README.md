@@ -1,5 +1,31 @@
 # PL800 Multi-track Loop Player
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### PL800 Loop Player (five modules of eight files)
+
+```mermaid
+flowchart LR
+    PL800__files(["8 FILES"])
+    PL800__resample["RESAMPLE"]
+    PL800__play[["PLAY"]]
+    PL800__loop{{"LOOP"}}
+    PL800__render(["SAMPLE LOCKED READ"])
+    PL800__layout(("CHANNEL LAYOUT"))
+    PL800__output(["PL800 OUT"])
+    PL800__files --> PL800__resample
+    PL800__resample --> PL800__render
+    PL800__render --> PL800__layout
+    PL800__layout --> PL800__output
+    PL800__play -.-> PL800__render
+    PL800__loop -.-> PL800__render
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
