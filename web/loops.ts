@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The client of the PL800 Multi-track Loop Players. The TAP (the Ward-Beck Audio Tap) plays them (Loop-Player.WBSps.ca/rust, /api/loops).
+ * The client of the PL800 Multi-track Loop Players. The TAP (the Ward-Beck Audio Tap) plays them (SUB MODULE - Loop-Player.WBSps.ca/rust, /api/loops).
  *
  * It polls five times a second while a PL800 shows. It sends a change, and the answer of the TAP is the new state.
  *
