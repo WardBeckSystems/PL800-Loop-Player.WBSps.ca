@@ -27,10 +27,10 @@ export const MODULE_COUNT = 5;
 export const FILES = 8;
 
 /** Gives the folders of the library that hold files (a stem set: one pick fills the rows), with their file count. */
-export const folders = (library: LoopTrack[]): { path: string; 'n': number }[] => {
+export const folders = (library: LoopTrack[]): { path: string; count: number }[] => {
   const counts = new Map<string, number>();
   for (const track of library) { const slash = track.path.lastIndexOf('/'); if (slash > 0) counts.set(track.path.slice(0, slash), (counts.get(track.path.slice(0, slash)) ?? 0) + 1); }
-  return [...counts].sort((first, second) => first[0].localeCompare(second[0])).map(([path, count]) => ({ path, n: count }));
+  return [...counts].sort((first, second) => first[0].localeCompare(second[0])).map(([path, count]) => ({ path, count: count }));
 };
 /** Gives an empty row. */
 const blankFile = (): LoopFile => ({ track: '', name: '', ch: 0, first: 1, count: 0, secs: 0, ready: false, error: '' });
