@@ -7,6 +7,7 @@ use crate::multi::FILES;
 use crate::{decode, samples, LibraryItem, Player, State, MODULE_COUNT};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use wbs_asset_address::{rename, replace_file, Followed, References, Seeker, ASSETS};
 
 /// Gives the library folder: WBS_LOOPS_DIR, else ~/Music/Loops.
 ///
@@ -54,13 +55,37 @@ pub(crate) fn scan(folder: &Path) -> Vec<LibraryItem> {
 pub(crate) fn load() -> State {
     let folder = library_folder();
     samples::seed(&folder);
+    load_from(folder, &save_path())
+}
+
+/// Reads the library in `folder` and the rows in the file `path`.
+///
+/// A list that an older Tap saved has only paths. Then the address of each file is put beside them at once, and nothing
+/// else in the file changes: so the files are found again when they move before the next change of a row.
+pub(crate) fn load_from(folder: PathBuf, path: &Path) -> State {
     let library = scan(&folder);
-    let saved = std::fs::read_to_string(save_path()).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()).unwrap_or(Value::Null);
+    let mut references = References::default();
+    let mut has_new_addresses = false;
+    let mut saved = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()).unwrap_or(Value::Null);
     let mut mods: [Player; MODULE_COUNT] = Default::default();
-    for (player, saved_module) in mods.iter_mut().zip(saved.get("modules").and_then(Value::as_array).into_iter().flatten()) {
+    for (player, saved_module) in mods.iter_mut().zip(saved.get_mut("modules").and_then(Value::as_array_mut).into_iter().flatten()) {
         player.looped = saved_module.get("loop").and_then(Value::as_bool).unwrap_or(true);
-        for (row, track) in player.rows.iter_mut().zip(saved_module.get("tracks").and_then(Value::as_array).into_iter().flatten()).take(FILES) {
-            row.track = track.as_str().unwrap_or("").to_string();
+        let paths: Vec<String> = saved_module.get("tracks").and_then(Value::as_array).into_iter().flatten().take(FILES).map(|track| track.as_str().unwrap_or("").to_string()).collect();
+        let tracks = references.load(&folder, &paths, saved_module.get(ASSETS).unwrap_or(&Value::Null), library.iter().map(|item| item.path.as_str()));
+        if let Some(fields) = saved_module.as_object_mut().filter(|fields| !fields.contains_key(ASSETS)) {
+            let assets = references.saved(&tracks).1;
+            if !assets.is_null() {
+                fields.insert(ASSETS.into(), assets);
+                has_new_addresses = true;
+            }
+        }
+        for (row, track) in player.rows.iter_mut().zip(tracks) {
+            row.track = track;
+        }
+    }
+    if has_new_addresses {
+        if let Err(error) = replace_file(path, &saved.to_string()) {
+            wbs_log::warn("loops", &error);
         }
     }
     // PL800 1 and 2 with nothing picked: the counting voices, looping and playing (samples.rs)
@@ -76,26 +101,68 @@ pub(crate) fn load() -> State {
             autoplay[set_index] = true;
         }
     }
-    State { library_folder: folder, library, players: mods, error: String::new(), autoplay }
+    State { library_folder: folder, library, players: mods, error: String::new(), autoplay, references }
+}
+
+/// The text of loops.json. Each PL800 has its paths, as an older Tap reads them, and the address of each file beside them.
+pub(crate) fn text_of(state_now: &State) -> String {
+    let module = |player: &Player| {
+        let (paths, assets) = state_now.references.saved(&player.rows.iter().map(|row| row.track.clone()).collect::<Vec<_>>());
+        json!({"loop": player.looped, "tracks": paths, ASSETS: assets})
+    };
+    json!({"modules": state_now.players.iter().map(module).collect::<Vec<_>>()}).to_string()
 }
 
 /// Writes the rows and LOOP keys of every PL800 to loops.json.
 ///
 /// Why: a group set up before a show must come back after a restart of the Tap.
 pub(crate) fn save(state_now: &State) {
-    let modules: Vec<Value> = state_now.players.iter().map(|player| json!({"loop": player.looped, "tracks": player.rows.iter().map(|row| row.track.clone()).collect::<Vec<_>>()})).collect();
     let path = save_path();
     if let Some(folder) = path.parent() {
         let _ = std::fs::create_dir_all(folder);
     }
-    if let Err(error) = std::fs::write(&path, json!({"modules": modules}).to_string()) {
-        wbs_log::warn("loops", &format!("{}: {error}", path.display()));
+    if let Err(error) = replace_file(&path, &text_of(state_now)) {
+        wbs_log::warn("loops", &error);
     }
+}
+
+/// Gives the track of every row that has one.
+pub(crate) fn tracks(state_now: &State) -> Vec<String> {
+    state_now.players.iter().flat_map(|player| &player.rows).filter(|row| !row.track.is_empty()).map(|row| row.track.clone()).collect()
+}
+
+/// Gives the rows the new text of each track in `followed`: its file moved, or is not found. A PL800 that plays goes on.
+pub(crate) fn rename_tracks(state_now: &mut State, followed: &Followed) {
+    for row in state_now.players.iter_mut().flat_map(|player| &mut player.rows) {
+        rename(followed, &mut row.track);
+    }
+}
+
+/// Asks the asset catalogue, on a thread of its own, for the files that are not in the library any more.
+pub(crate) fn seek() {
+    static SEEKER: Seeker = Seeker::new();
+    let list = || {
+        let state_now = crate::state();
+        Some((state_now.library_folder.clone(), state_now.references.clone(), tracks(&state_now)))
+    };
+    SEEKER.seek("loops-seek", list, |_, references, followed| {
+        let mut state_now = crate::state();
+        state_now.references.absorb(references, &followed);
+        rename_tracks(&mut state_now, &followed);
+        crate::player::lay(&mut state_now);
+        if !followed.is_empty() {
+            save(&state_now);
+        }
+    });
 }
 
 impl State {
     /// Makes a state with no library. It reads nothing from the disk. Why: `devices()` answers fast before the scan.
     pub(crate) fn empty() -> State {
-        State { library_folder: PathBuf::new(), library: Vec::new(), players: Default::default(), error: String::new(), autoplay: [false; MODULE_COUNT] }
+        State { library_folder: PathBuf::new(), library: Vec::new(), players: Default::default(), error: String::new(), autoplay: [false; MODULE_COUNT], references: References::default() }
     }
 }
+
+#[cfg(test)]
+#[path = "store_tests.rs"]
+mod tests;

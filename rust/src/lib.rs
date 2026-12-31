@@ -94,6 +94,9 @@ struct State {
     error: String,
     /// The PL800s to start as soon as a file is ready (the counting voices on a new install). Why: they "spin" from the start.
     autoplay: [bool; MODULE_COUNT],
+    /// The address of each file of the rows (WardBeckSystems/WBSps.ca-Site-building-tools#149). A track whose file is not
+    /// found is its address, not a path.
+    references: wbs_asset_address::References,
 }
 
 impl State {

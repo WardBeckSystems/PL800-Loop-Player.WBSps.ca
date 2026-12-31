@@ -6,11 +6,13 @@
 
 use crate::multi::FILES;
 use crate::player::{lay, now_sample, STARTED};
-use crate::store::{save, scan};
+use crate::store::{rename_tracks, save, scan, seek, tracks};
 use crate::{flow_id, state, State, MODULE_COUNT, SAMPLES_PER_SECOND, STATE};
 use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::atomic::Ordering;
+use wbs_asset_address::{identity_of, Address};
 
 /// How far ahead of now a PLAY starts the group, in samples (50 milliseconds). Why: the write loop's next block must still be
 /// before the start sample, so the first sample of every file is written, none cut.
@@ -41,10 +43,12 @@ fn status_at(state_now: &State, now: u64) -> Value {
             let files: Vec<Value> = (0..FILES)
                 .map(|row_index| {
                     let row = &player.rows[row_index];
+                    // A track whose file is not found is shown with the path that it had, and its `error` says so.
+                    let track = state_now.references.shown(&row.track);
                     let wide = player.group.files[row_index].as_ref();
-                    let (seconds, channel_count) = wide.map(|wide| (wide.frames() as f64 / SAMPLES_PER_SECOND as f64, wide.channel_count())).unwrap_or_else(|| library_entry(&row.track));
+                    let (seconds, channel_count) = wide.map(|wide| (wide.frames() as f64 / SAMPLES_PER_SECOND as f64, wide.channel_count())).unwrap_or_else(|| library_entry(track));
                     json!({
-                        "track": row.track, "name": if row.track.is_empty() { String::new() } else { name_of(&row.track) },
+                        "track": track, "name": if track.is_empty() { String::new() } else { name_of(track) },
                         "ch": channel_count, "first": layout[row_index].0 + 1, "count": layout[row_index].1, "secs": seconds, "ready": wide.is_some(), "error": row.error,
                     })
                 })
@@ -88,7 +92,7 @@ fn devices_of(state_now: &State, running: bool) -> Vec<wbs_plugin::Device> {
             on: running && player.group.start.is_some(),
             writes: vec![flow_id(module_index)],
             endpoints: vec![format!("/api/loops#pl800-{}", module_index + 1)],
-            extra: json!({"loop": player.looped, "tracks": player.rows.iter().map(|row| row.track.clone()).collect::<Vec<_>>()}),
+            extra: json!({"loop": player.looped, "tracks": player.rows.iter().map(|row| state_now.references.shown(&row.track)).collect::<Vec<_>>()}),
             ..Default::default()
         })
         .collect()
@@ -119,18 +123,70 @@ pub fn post(body_fields: &Map<String, Value>) -> Result<Value, String> {
     if body_fields.get("rescan").and_then(Value::as_bool) == Some(true) {
         let folder = state().library_folder.clone();
         let library = scan(&folder); // outside the lock: it opens every file
+        let (mut references, tracks) = {
+            let state_now = state();
+            (state_now.references.clone(), tracks(&state_now))
+        };
+        let followed = references.follow(&folder, library.iter().map(|item| item.path.as_str()), tracks.iter().map(String::as_str));
         let mut state_now = state();
+        state_now.references.absorb(references, &followed);
+        rename_tracks(&mut state_now, &followed);
         state_now.library = library;
         lay(&mut state_now);
+        if !followed.is_empty() {
+            save(&state_now);
+        }
+        seek();
     }
+    let addresses = picked(body_fields);
     let mut state_now = state();
     let now = now_sample();
-    post_at(&mut state_now, body_fields, now)?;
+    post_at(&mut state_now, body_fields, &addresses, now)?;
     Ok(status_at(&state_now, now))
 }
 
+/// The address of each file that a request picks. A file without a UUID (Universally Unique Identifier) has none.
+type Addresses = BTreeMap<String, Address>;
+
+/// Gives the files of the library folder `folder` (not its subfolders) in name order.
+fn files_of_folder(state_now: &State, folder: &str) -> Vec<String> {
+    state_now.library.iter().filter(|item| item.path.rsplit_once('/').map(|(parent, _)| parent) == Some(folder)).map(|item| item.path.clone()).collect()
+}
+
+/// Gives the folder that `assign_folder` names. Why: it can end with a slash.
+fn folder_of(body_fields: &Map<String, Value>) -> Option<&str> {
+    body_fields.get("folder").and_then(Value::as_str).map(|folder| folder.trim_end_matches('/'))
+}
+
+/// Reads the address of each file that the request picks. It reads the head of each file, so it has no lock while it does.
+fn picked(body_fields: &Map<String, Value>) -> Addresses {
+    let (library_folder, mut tracks) = {
+        let state_now = state();
+        let files = folder_of(body_fields).filter(|_| body_fields.contains_key("assign_folder")).map(|folder| files_of_folder(&state_now, folder));
+        (state_now.library_folder.clone(), files.unwrap_or_default())
+    };
+    tracks.extend(body_fields.get("track").and_then(Value::as_str).filter(|track| !track.is_empty()).map(String::from));
+    let address = |track: String| identity_of(&library_folder.join(&track)).filter(|identity| !identity.is_quarantined).map(|identity| (track, identity.address));
+    tracks.into_iter().filter_map(address).collect()
+}
+
+/// Puts `track` on a row. The other rows keep the file that they mean. Gives false when the row has it already.
+fn assign(state_now: &mut State, (module_index, row_index): (usize, usize), track: String, addresses: &Addresses) -> bool {
+    if !track.is_empty() {
+        let followed = state_now.references.pick(&track, addresses.get(&track).cloned());
+        rename_tracks(state_now, &followed);
+    }
+    let player = &mut state_now.players[module_index];
+    let is_new = player.rows[row_index].track != track;
+    if is_new {
+        player.rows[row_index] = crate::Row { track, error: String::new() };
+        player.group.files[row_index] = None;
+    }
+    is_new
+}
+
 /// Does the changes of `d` on `s` at TAI sample `now`. Why: `post` and the tests (no clock, no disk for the keys).
-fn post_at(state_now: &mut State, body_fields: &Map<String, Value>, now: u64) -> Result<(), String> {
+fn post_at(state_now: &mut State, body_fields: &Map<String, Value>, addresses: &Addresses, now: u64) -> Result<(), String> {
     let mut changed = false;
     if let Some(value) = body_fields.get("assign") {
         let pair = value.as_array().filter(|pair| pair.len() == 2).ok_or("assign: [PL800, row]")?;
@@ -140,10 +196,7 @@ fn post_at(state_now: &mut State, body_fields: &Map<String, Value>, now: u64) ->
         if !track.is_empty() && !state_now.library.iter().any(|item| item.path == track) && !wbs_samples::tracks().iter().any(|sample| sample.path == track) {
             return Err(format!("{track} is not in the library"));
         }
-        let player = &mut state_now.players[module_index];
-        if player.rows[row_index].track != track {
-            player.rows[row_index] = crate::Row { track, error: String::new() };
-            player.group.files[row_index] = None;
+        if assign(state_now, (module_index, row_index), track, addresses) {
             state_now.autoplay[module_index] = false;
             lay(state_now);
             changed = true;
@@ -154,20 +207,16 @@ fn post_at(state_now: &mut State, body_fields: &Map<String, Value>, now: u64) ->
         let pair = value.as_array().filter(|pair| pair.len() == 2).ok_or("assign_folder: [PL800, row]")?;
         let module_index = module(&pair[0])?;
         let first_row = pair[1].as_u64().filter(|row_index| (*row_index as usize) < FILES).ok_or("assign_folder: a row 0-7")? as usize;
-        let folder = body_fields.get("folder").and_then(Value::as_str).ok_or("folder: a library folder")?.trim_end_matches('/').to_string();
-        let mut files: Vec<String> = state_now.library.iter().filter(|item| item.path.rsplit_once('/').map(|(parent, _)| parent) == Some(folder.as_str())).map(|item| item.path.clone()).collect();
+        let folder = folder_of(body_fields).ok_or("folder: a library folder")?;
+        let mut files = files_of_folder(state_now, folder);
         if folder == wbs_samples::FOLDER {
             files.extend(wbs_samples::tracks().into_iter().map(|sample| sample.path).filter(|path| !state_now.library.iter().any(|item| &item.path == path)));
         }
         if files.is_empty() {
             return Err(format!("{folder}: no audio file in that folder"));
         }
-        let player = &mut state_now.players[module_index];
         for (row_index, track) in (first_row..FILES).zip(files) {
-            if player.rows[row_index].track != track {
-                player.rows[row_index] = crate::Row { track, error: String::new() };
-                player.group.files[row_index] = None;
-            }
+            assign(state_now, (module_index, row_index), track, addresses);
         }
         state_now.autoplay[module_index] = false;
         lay(state_now);
@@ -227,20 +276,20 @@ mod tests {
         let mut state_now = two_files();
         let mut body_fields = Map::new();
         body_fields.insert("play".into(), json!([0]));
-        post_at(&mut state_now, &body_fields, 1_000_000).unwrap();
+        post_at(&mut state_now, &body_fields, &Addresses::new(), 1_000_000).unwrap();
         assert_eq!(state_now.players[0].group.start, Some(1_000_000 + LEAD));
         let reply = status_at(&state_now, 1_000_000 + LEAD + 72_000);
         assert_eq!(reply["modules"][0]["playing"], true);
         assert_eq!(reply["modules"][0]["pos_s"], 0.5);
         assert_eq!(reply["modules"][0]["files"][1]["first"], 9);
         assert_eq!(reply["modules"][0]["files"][1]["count"], 8);
-        post_at(&mut state_now, &body_fields, 1_100_000).unwrap();
+        post_at(&mut state_now, &body_fields, &Addresses::new(), 1_100_000).unwrap();
         assert_eq!(state_now.players[0].group.start, None);
         // an empty PL800 refuses PLAY
         body_fields.insert("play".into(), json!(1));
-        assert!(post_at(&mut state_now, &body_fields, 0).is_err());
+        assert!(post_at(&mut state_now, &body_fields, &Addresses::new(), 0).is_err());
         body_fields.insert("play".into(), json!(9));
-        assert!(post_at(&mut state_now, &body_fields, 0).is_err());
+        assert!(post_at(&mut state_now, &body_fields, &Addresses::new(), 0).is_err());
     }
 
     #[test]
@@ -253,11 +302,11 @@ mod tests {
         let mut body_fields = Map::new();
         body_fields.insert("assign_folder".into(), json!([1, 6]));
         body_fields.insert("folder".into(), json!("Stems"));
-        post_at(&mut state_now, &body_fields, 0).unwrap();
+        post_at(&mut state_now, &body_fields, &Addresses::new(), 0).unwrap();
         let rows: Vec<&str> = state_now.players[1].rows.iter().map(|row| row.track.as_str()).collect();
         assert_eq!(rows, ["", "", "", "", "", "", "Stems/a.wav", "Stems/b.wav"]);
         body_fields.insert("folder".into(), json!("Nothing"));
-        assert!(post_at(&mut state_now, &body_fields, 0).is_err());
+        assert!(post_at(&mut state_now, &body_fields, &Addresses::new(), 0).is_err());
     }
 
     #[test]
