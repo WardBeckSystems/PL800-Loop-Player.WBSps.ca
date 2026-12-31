@@ -293,6 +293,11 @@ node tools/module-test.mjs Loop-Player.WBSps.ca
 - The **flow**: the files' channels one after another (file 1 from channel 1, file 2 after it …), what passes channel
   16 left out; `wbs-loops-pl800-<n>`, 16 channels, 48 kHz, written on the TAI clock like every Tap transmitter.
 - The rows and LOOP keys are kept in `loops.json` beside the Tap's log at each change.
+- **A row follows its file.** `loops.json` keeps the path of each file (`tracks`) and beside it its address (`assets`:
+  `{track, address: "urn:uuid:…"}`), made from the UUID (Universally Unique Identifier) in the file. A file that was moved or
+  renamed is found again at RESCAN and at the start: in the library first, then the asset catalogue of the Tap is asked.
+  Another file at the old place is not taken for it, and `error` says so. A file without a UUID keeps only its path. An
+  older Tap reads the paths; an older list gets its addresses at the first start.
 
 ```text
 GET  /api/loops  {running, dir, library: [{path, name, secs, ch}],

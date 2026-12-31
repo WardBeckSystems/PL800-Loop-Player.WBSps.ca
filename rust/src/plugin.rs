@@ -73,11 +73,12 @@ fn hop_of(state_now: &crate::State, module_index: usize) -> wbs_plugin::path::Ho
     let number = module_index + 1;
     let player = &state_now.players[module_index];
     let layout = player.group.layout();
+    let references = &state_now.references;
     let rows: Vec<String> = (0..crate::multi::FILES)
         .filter(|&row_index| !player.rows[row_index].track.is_empty())
         .map(|row_index| match layout[row_index] {
-            (first, count) if count > 0 => format!("ROW {} {} on ch {}-{}", row_index + 1, player.rows[row_index].track, first + 1, first + count),
-            _ => format!("ROW {} {}", row_index + 1, player.rows[row_index].track),
+            (first, count) if count > 0 => format!("ROW {} {} on ch {}-{}", row_index + 1, references.shown(&player.rows[row_index].track), first + 1, first + count),
+            _ => format!("ROW {} {}", row_index + 1, references.shown(&player.rows[row_index].track)),
         })
         .collect();
     let held = if rows.is_empty() { "no file picked".to_string() } else { rows.join(", ") };

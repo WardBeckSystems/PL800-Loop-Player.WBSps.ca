@@ -45,8 +45,13 @@ pub(crate) fn lay(state_now: &mut State) {
                 state_now.players[module_index].group.files[row_index] = state_now.decoded(&track);
             }
             if state_now.players[module_index].group.files[row_index].is_none() {
-                state_now.players[module_index].rows[row_index].error.clear();
-                want.push(track);
+                match state_now.references.problem(&track) {
+                    Some(problem) => state_now.players[module_index].rows[row_index].error = problem,
+                    None => {
+                        state_now.players[module_index].rows[row_index].error.clear();
+                        want.push(track);
+                    }
+                }
             }
         }
     }
@@ -100,6 +105,7 @@ pub fn start() {
         return;
     }
     lay(&mut state());
+    crate::store::seek();
     std::thread::Builder::new().name("loops".into()).spawn(write_loop).ok();
 }
 
