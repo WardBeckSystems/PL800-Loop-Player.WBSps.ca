@@ -30,28 +30,35 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
           "path": "loops/N/N/track",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "loops/N/loop",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "loops/N/loop/toggle",
+          "group": "parameter",
           "kind": "action"
         },
         {
           "path": "loops/N/play",
+          "group": "parameter",
           "kind": "action"
         },
         {
           "path": "loops/N/playing",
+          "group": "parameter",
           "kind": "bool"
         }
       ],
