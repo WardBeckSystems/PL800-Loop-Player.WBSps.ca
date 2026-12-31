@@ -118,11 +118,20 @@ fn decode_reader(mut reader: Box<dyn FormatReader>, path: &Path, rate: u32) -> R
             }
         }
     }
+    if !RATES.contains(&file_rate) {
+        return Err(format!("{}: a sample rate of {file_rate} Hz is not played", path.display()));
+    }
     if file_rate != rate {
         out = out.iter().map(|channel| resample(channel, file_rate, rate)).collect();
     }
     Ok(Wide { data: out })
 }
+
+/// The sample rates of a file that is played, in hertz.
+///
+/// Why: a file is made longer by the ratio of the rates, in memory. a header that says 1 hertz makes a file of some megabytes
+/// 48000 times as long, and that ends the whole Tap.
+const RATES: std::ops::RangeInclusive<u32> = 4_000..=768_000;
 
 /// Changes the rate of one channel from `from` to `to`, with linear interpolation.
 ///
@@ -147,6 +156,26 @@ fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
+    /// A file that says it has a rate no audio has is refused before it is made longer.
+    #[test]
+    fn a_file_with_no_real_rate_is_refused() {
+        let wav = |rate: u32| {
+            let (samples, mut bytes) = ([0u8; 9_600], Vec::new());
+            for part in [&b"RIFF"[..], &(36 + samples.len() as u32).to_le_bytes(), b"WAVEfmt ", &16u32.to_le_bytes(), &1u16.to_le_bytes(), &1u16.to_le_bytes(), &rate.to_le_bytes(), &(rate.saturating_mul(2)).to_le_bytes(), &2u16.to_le_bytes(), &16u16.to_le_bytes(), b"data", &(samples.len() as u32).to_le_bytes(), &samples] {
+                bytes.extend_from_slice(part);
+            }
+            let path = std::env::temp_dir().join(format!("wbs-decode-rate-loops-{}-{rate}.wav", std::process::id()));
+            std::fs::write(&path, bytes).unwrap();
+            let decoded = super::decode(&path, 48_000);
+            let _ = std::fs::remove_file(&path);
+            decoded
+        };
+        assert!(wav(44_100).is_ok());
+        for rate in [1, 100, 3_999] {
+            assert!(wav(rate).is_err_and(|error| error.contains("sample rate")), "{rate}");
+        }
+    }
+
     /// Writes a 16-bit PCM (Pulse-Code Modulation) WAV of `ch` channels at `rate`: channel c holds the value (c + 1) × 1000 on every frame.
     fn wav(path: &std::path::Path, channel_count: u16, rate: u32, frames: u32) {
         let data_bytes = frames * channel_count as u32 * 2;
