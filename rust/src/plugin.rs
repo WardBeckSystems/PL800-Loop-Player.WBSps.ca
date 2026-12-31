@@ -4,7 +4,7 @@
 //!
 //! Why a separate file: the plugin contract of the Tap (`wbs_plugin`) is one job. Used by: lib.rs (`plug`).
 
-use wbs_plugin::reply::loads_obj;
+use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 /// The PL800 plugin. Why: the Tap host routes /api/loops to it.
@@ -34,7 +34,7 @@ impl Plugin for LoopsPlugin {
     /// Answers POST /api/loops.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/loops" => Some(loads_obj(body).and_then(|body_fields| crate::post(&body_fields)).map(|reply| json_reply(&reply))),
+            "/api/loops" => Some(loads_object(body).and_then(|body_fields| crate::post(&body_fields)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -88,19 +88,19 @@ fn hop_of(state_now: &crate::State, module_index: usize) -> wbs_plugin::path::Ho
 /// track of each row.
 ///
 /// Why: IS-07, IS-12, the API (Application Programming Interface) card and LOGIC read and set the players through these parameters.
-pub fn params() -> Vec<wbs_plugin::params::Param> {
-    use wbs_plugin::params::Param;
+pub fn params() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
     const MODULE_NAME: &str = "loops";
     const ROUTE: &str = "/api/loops";
     let mut parameters = Vec::new();
     for module_index in 0..crate::MODULE_COUNT {
         let (path_prefix, label_prefix, status_prefix) = (format!("loops/{}", module_index + 1), format!("PL800 {}", module_index + 1), format!("/modules/{module_index}"));
-        parameters.push(Param::boolean(MODULE_NAME, format!("{path_prefix}/playing"), format!("{label_prefix} · PLAYING")).read(ROUTE, format!("{status_prefix}/playing")));
-        parameters.push(Param::action(MODULE_NAME, format!("{path_prefix}/play"), format!("{label_prefix} · PLAY / STOP")).write(ROUTE, format!(r#"{{"play": {module_index}}}"#)).on_air());
-        parameters.push(Param::boolean(MODULE_NAME, format!("{path_prefix}/loop"), format!("{label_prefix} · LOOP")).read(ROUTE, format!("{status_prefix}/loop")));
-        parameters.push(Param::action(MODULE_NAME, format!("{path_prefix}/loop/toggle"), format!("{label_prefix} · LOOP KEY")).write(ROUTE, format!(r#"{{"loop": {module_index}}}"#)));
+        parameters.push(Parameter::boolean(MODULE_NAME, format!("{path_prefix}/playing"), format!("{label_prefix} · PLAYING")).read(ROUTE, format!("{status_prefix}/playing")));
+        parameters.push(Parameter::action(MODULE_NAME, format!("{path_prefix}/play"), format!("{label_prefix} · PLAY / STOP")).write(ROUTE, format!(r#"{{"play": {module_index}}}"#)).on_air());
+        parameters.push(Parameter::boolean(MODULE_NAME, format!("{path_prefix}/loop"), format!("{label_prefix} · LOOP")).read(ROUTE, format!("{status_prefix}/loop")));
+        parameters.push(Parameter::action(MODULE_NAME, format!("{path_prefix}/loop/toggle"), format!("{label_prefix} · LOOP KEY")).write(ROUTE, format!(r#"{{"loop": {module_index}}}"#)));
         for row_index in 0..crate::multi::FILES {
-            parameters.push(Param::text(MODULE_NAME, format!("{path_prefix}/{}/track", row_index + 1), format!("{label_prefix} ROW {} · TRACK", row_index + 1)).read(ROUTE, format!("{status_prefix}/files/{row_index}/name")));
+            parameters.push(Parameter::text(MODULE_NAME, format!("{path_prefix}/{}/track", row_index + 1), format!("{label_prefix} ROW {} · TRACK", row_index + 1)).read(ROUTE, format!("{status_prefix}/files/{row_index}/name")));
         }
     }
     parameters

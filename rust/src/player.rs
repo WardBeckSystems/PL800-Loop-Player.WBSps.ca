@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use wbs_mxl::{current_tai_ns, engine, MxlFlow};
+use wbs_mxl::{current_tai_nanoseconds, engine, MxlFlow};
 
 /// The largest block that the write loop writes at one time: 100 milliseconds of samples.
 const MAXIMUM_BLOCK: u64 = SAMPLES_PER_SECOND / 10;
@@ -25,7 +25,7 @@ fn decoding() -> MutexGuard<'static, HashSet<String>> {
 
 /// Gives the TAI clock as a sample count at SAMPLE_RATE. Why: the groups start and play at TAI sample positions.
 pub(crate) fn now_sample() -> u64 {
-    (current_tai_ns() as u128 * SAMPLES_PER_SECOND as u128 / 1_000_000_000) as u64
+    (current_tai_nanoseconds() as u128 * SAMPLES_PER_SECOND as u128 / 1_000_000_000) as u64
 }
 
 /// Gives each row the audio of its track: a copy another row holds, or a new decode thread (outside the lock). A row
@@ -112,13 +112,13 @@ fn write_loop() {
     let mxl_engine = engine();
     let flows: Vec<Arc<MxlFlow>> = (0..MODULE_COUNT)
         .map(|module_index| {
-            let flow = Arc::new(MxlFlow::new(&mxl_engine.shm_base_dir(), &mxl_engine.domain_id(), &flow_id(module_index), &format!("PL800 {}", module_index + 1), SAMPLE_RATE, CHANNELS, SAMPLES_PER_SECOND as usize * RING_SECONDS, 256, "generator"));
+            let flow = Arc::new(MxlFlow::new(&mxl_engine.shared_memory_base_folder(), &mxl_engine.domain_id(), &flow_id(module_index), &format!("PL800 {}", module_index + 1), SAMPLE_RATE, CHANNELS, SAMPLES_PER_SECOND as usize * RING_SECONDS, 256, "generator"));
             flow.ensure_open();
             wbs_mxl::register_flow(flow.clone());
             flow
         })
         .collect();
-    wbs_log::info("loops", &format!("{MODULE_COUNT} PL800 loop players ready (library {})", crate::library_folder().display()));
+    wbs_log::information("loops", &format!("{MODULE_COUNT} PL800 loop players ready (library {})", crate::library_folder().display()));
     let mut cursor = now_sample().saturating_sub(SAMPLES_PER_SECOND / 100);
     // The pace: 5 milliseconds while a player sounds (above -100 dBFS), 20 milliseconds once all were silent for 4 s
     // (Ward-Beck-Audio-Tap#38). Why: the PL800s wrote silence 200 times a second with nothing playing. A pass renders from the TAI cursor, so a play that starts at rest
