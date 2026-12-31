@@ -73,6 +73,7 @@ pub fn decode(path: &Path, rate: u32) -> Result<Wide, String> {
 /// Reads all the audio of a WAVE file that symphonia cannot read.
 fn decode_wave<Source: Read>(mut wave: wbs_wave::Wave<Source>, path: &Path, rate: u32) -> Result<Wide, String> {
     let (channel_count, file_rate) = (wave.channel_count(), wave.sample_rate());
+    check_rate(file_rate, path)?;
     let mut out: Vec<Vec<f32>> = vec![Vec::new(); channel_count.min(CHANNELS)];
     loop {
         let samples = wave.read().map_err(|error| format!("{}: {error}", path.display()))?;
@@ -149,7 +150,19 @@ fn decode_reader(mut reader: Box<dyn FormatReader>, path: &Path, rate: u32) -> R
         buffer.copy_interleaved_ref(audio);
         add_channels(&mut out, buffer.samples(), channel_count);
     }
+    check_rate(file_rate, path)?;
     Ok(at_rate(out, file_rate, rate))
+}
+
+/// The sample rates of a file that is played, in hertz.
+///
+/// Why: a file is made longer by the ratio of the rates, in memory. a header that says 1 hertz makes a file of some megabytes
+/// 48000 times as long, and that ends the whole Tap.
+const RATES: std::ops::RangeInclusive<u32> = 4_000..=768_000;
+
+/// Gives an error for a file whose sample rate is not played. Why: see `RATES`.
+fn check_rate(file_rate: u32, path: &Path) -> Result<(), String> {
+    if RATES.contains(&file_rate) { Ok(()) } else { Err(format!("{}: a sample rate of {file_rate} Hz is not played", path.display())) }
 }
 
 /// Changes the rate of one channel from `from` to `to`, with linear interpolation.
@@ -175,6 +188,29 @@ fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
+    /// A file that says it has a rate no audio has is refused before it is made longer.
+    #[test]
+    fn a_file_with_no_real_rate_is_refused() {
+        let wav = |form: &[u8; 4], rate: u32| {
+            let (samples, mut bytes) = ([0u8; 9_600], Vec::new());
+            for part in [&form[..], &(36 + samples.len() as u32).to_le_bytes(), b"WAVEfmt ", &16u32.to_le_bytes(), &1u16.to_le_bytes(), &1u16.to_le_bytes(), &rate.to_le_bytes(), &(rate.saturating_mul(2)).to_le_bytes(), &2u16.to_le_bytes(), &16u16.to_le_bytes(), b"data", &(samples.len() as u32).to_le_bytes(), &samples] {
+                bytes.extend_from_slice(part);
+            }
+            let path = std::env::temp_dir().join(format!("wbs-decode-rate-loops-{}-{rate}.wav", std::process::id()));
+            std::fs::write(&path, bytes).unwrap();
+            let decoded = super::decode(&path, 48_000);
+            let _ = std::fs::remove_file(&path);
+            decoded
+        };
+        // RF64 is the form of a long recording, which another reader reads.
+        for form in [b"RIFF", b"RF64"] {
+            assert!(wav(form, 44_100).is_ok());
+            for rate in [1, 100, 3_999] {
+                assert!(wav(form, rate).is_err_and(|error| error.contains("sample rate")), "{rate}");
+            }
+        }
+    }
+
     /// Writes a 16-bit PCM (Pulse-Code Modulation) WAV of `ch` channels at `rate`: channel c holds the value (c + 1) × 1000 on every frame.
     fn wav(path: &std::path::Path, channel_count: u16, rate: u32, frames: u32) {
         let data_bytes = frames * channel_count as u32 * 2;

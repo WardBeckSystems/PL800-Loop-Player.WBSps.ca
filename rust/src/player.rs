@@ -19,6 +19,12 @@ const MAXIMUM_BLOCK: u64 = SAMPLES_PER_SECOND / 10;
 /// The length of the ring of each flow, in seconds.
 const RING_SECONDS: usize = 2;
 
+/// Runs `decode`, and gives an error when it panics. Why: a damaged file can make a decoder panic. The track then stayed
+/// marked as "decoding", and nothing loaded it again.
+fn guarded<Decoded>(decode: impl FnOnce() -> Result<Decoded, String>) -> Result<Decoded, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(decode)).unwrap_or_else(|_| Err("the decoder failed: the file is damaged".into()))
+}
+
 /// Gives the library paths that a thread decodes now. Why: a path is decoded only once at a time.
 fn decoding() -> MutexGuard<'static, HashSet<String>> {
     static DECODING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
@@ -66,11 +72,13 @@ pub(crate) fn lay(state_now: &mut State) {
             .name("loops-decode".into())
             .spawn(move || {
                 // a file of the user comes first; a sample track comes from memory
-                let decoded = if !full.is_file() && wbs_samples::is_sample(&track) {
-                    wbs_samples::fetch(&track).and_then(|file| decode::decode_bytes(file, &full, SAMPLE_RATE))
-                } else {
-                    decode::decode(&full, SAMPLE_RATE)
-                };
+                let decoded = guarded(|| {
+                    if !full.is_file() && wbs_samples::is_sample(&track) {
+                        wbs_samples::fetch(&track).and_then(|file| decode::decode_bytes(file, &full, SAMPLE_RATE))
+                    } else {
+                        decode::decode(&full, SAMPLE_RATE)
+                    }
+                });
                 decoding().remove(&track);
                 let mut state_now = state();
                 let decoded = decoded.map(Arc::new);
@@ -172,5 +180,16 @@ fn write_loop() {
             sound = Instant::now();
         }
         std::thread::sleep(if sound.elapsed() >= Duration::from_secs(4) { Duration::from_millis(20) } else { Duration::from_millis(5) });
+    }
+}
+
+#[cfg(test)]
+mod decoder_tests {
+    use super::*;
+
+    #[test]
+    fn a_decoder_that_panics_gives_an_error() {
+        assert_eq!(guarded(|| Ok(1)), Ok(1));
+        assert!(guarded::<u8>(|| panic!("damaged")).unwrap_err().contains("damaged"));
     }
 }
