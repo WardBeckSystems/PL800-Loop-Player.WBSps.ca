@@ -4,6 +4,8 @@
 //! Why a separate file: the audio (decode threads and the write loop) is one job, apart from the API (Application Programming Interface) and the disk.
 //! Used by: lib.rs (`start`), api.rs (`lay`, `now_sample`, `STARTED`).
 
+mod as_run;
+
 use crate::multi::{CHANNELS, FILES};
 use crate::{decode, flow_id, state, State, MODULE_COUNT, SAMPLE_RATE, SAMPLES_PER_SECOND};
 use std::collections::HashSet;
@@ -99,8 +101,26 @@ pub fn start() {
     if STARTED.swap(true, Ordering::AcqRel) {
         return;
     }
+    wbs_as_run::open(as_run::PLAYER, crate::library_folder());
     lay(&mut state());
     std::thread::Builder::new().name("loops".into()).spawn(write_loop).ok();
+}
+
+/// Renders each PL800 into its block for `frame_count` samples from the TAI sample `cursor`, tells `watch` what was played, and
+/// stops a single play that is over.
+fn render_players(state_now: &mut State, watch: &mut as_run::Watch, cursor: u64, frame_count: usize, outputs: &mut [Vec<Vec<f64>>]) {
+    for (module_index, ((player, out), auto)) in state_now.players.iter_mut().zip(outputs.iter_mut()).zip(state_now.autoplay.iter_mut()).enumerate() {
+        // the counting voices start once a file is ready; the others join in step as they arrive
+        if *auto && player.group.files.iter().any(Option::is_some) {
+            *auto = false;
+            player.group.play(cursor, player.looped);
+        }
+        player.group.render(cursor, out);
+        watch.block(module_index, player, cursor, frame_count as u64);
+        if player.group.stop_at.is_some_and(|stop_at| cursor + frame_count as u64 >= stop_at) {
+            player.group.stop();
+        }
+    }
 }
 
 /// Opens the PL800 flows and writes them forever: each pass renders each playing group for the TAI samples from the
@@ -124,6 +144,7 @@ fn write_loop() {
     // (Ward-Beck-Audio-Tap#38). Why: the PL800s wrote silence 200 times a second with nothing playing. A pass renders from the TAI cursor, so a play that starts at rest
     // sounds at most one rest (20 milliseconds) late, and in its place.
     let mut sound = Instant::now();
+    let mut watch = as_run::Watch::new();
     loop {
         let now = now_sample();
         if now <= cursor || now - cursor > MAXIMUM_BLOCK * 4 {
@@ -135,21 +156,7 @@ fn write_loop() {
         }
         let frame_count = (now - cursor).min(MAXIMUM_BLOCK) as usize;
         let mut outputs: Vec<Vec<Vec<f64>>> = (0..MODULE_COUNT).map(|_| vec![vec![0.0; frame_count]; CHANNELS]).collect();
-        {
-            let mut state_now = state();
-            let state_now = &mut *state_now;
-            for ((player, out), auto) in state_now.players.iter_mut().zip(outputs.iter_mut()).zip(state_now.autoplay.iter_mut()) {
-                // the counting voices start once a file is ready; the others join in step as they arrive
-                if *auto && player.group.files.iter().any(Option::is_some) {
-                    *auto = false;
-                    player.group.play(cursor, player.looped);
-                }
-                player.group.render(cursor, out);
-                if player.group.stop_at.is_some_and(|stop_at| cursor + frame_count as u64 >= stop_at) {
-                    player.group.stop();
-                }
-            }
-        }
+        render_players(&mut state(), &mut watch, cursor, frame_count, &mut outputs);
         let heard = outputs.iter().any(|output| output.iter().any(|channel| channel.iter().any(|sample| sample.abs() > 1e-5)));
         for (flow, out) in flows.iter().zip(outputs) {
             wbs_mxl::write_planar_at(flow, cursor, &out);

@@ -10,15 +10,21 @@ publish = false
 # Audio Tap patches that address to its SUB MODULE - core/ folder (WardBeckSystems/Ward-Beck-Audio-Tap#101).
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
-wbs-log = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "745043566f7f48c410e76eb58b85600eb1b9ca15" }
-wbs-mxl = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "745043566f7f48c410e76eb58b85600eb1b9ca15" }
-wbs-plugin = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "745043566f7f48c410e76eb58b85600eb1b9ca15" }
+# what is really played, for the as-run log of the Tap (WardBeckSystems/WBSps.ca-Site-building-tools#169)
+wbs-as-run = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
+wbs-log = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
+wbs-mxl = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
+wbs-plugin = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
 # the sample-track library on the web, kept in memory (Tap utils/samples)
-wbs-samples = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "745043566f7f48c410e76eb58b85600eb1b9ca15" }
+wbs-samples = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
 # every loop file decoded here, kept wide (all its channels), pure Rust on Linux / Windows / macOS
 symphonia = { version = "0.5", default-features = false, features = ["wav", "aiff", "pcm", "adpcm", "flac", "mp3", "aac", "isomp4", "alac", "ogg", "vorbis"] }
 # RF64, BW64 and WAVE files of more than 26 channels, which symphonia cannot read
-wbs-wave = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "745043566f7f48c410e76eb58b85600eb1b9ca15" }
+wbs-wave = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
+
+[dev-dependencies]
+# the proof that the as-run hook takes no memory and opens no file in the audio pass
+wbs-pass-proof = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
 
 [build-dependencies]
-wbs-plugin-build = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "745043566f7f48c410e76eb58b85600eb1b9ca15" }
+wbs-plugin-build = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "4ba9391f3c3f546c5102d9ca23e4334a041bc69a" }
