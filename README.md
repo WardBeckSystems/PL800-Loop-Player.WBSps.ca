@@ -284,7 +284,7 @@ node tools/module-test.mjs Loop-Player.WBSps.ca
 
 ## How it works
 
-- The **library** is a folder of audio files (`~/Music/Loops`, or `WBS_LOOPS_DIR`): WAV, AIFF, FLAC, MP3, AAC / M4A,
+- The **library** is a folder of audio files (`~/Music/Loops`, or `WBS_LOOPS_DIR`): WAV (also RF64 and BW64, the forms above 4 GB), AIFF, FLAC, MP3, AAC / M4A,
   ALAC, Ogg Vorbis. Each file is decoded into memory with all its channels (up to 16), at 48 kHz.
 - The **engine** (`rust/src/multi.rs`) takes the place of every file from the TAI sample alone:
   `(t − start) mod length`. Nothing counts from block to block, so the files cannot drift apart, the sample after a
