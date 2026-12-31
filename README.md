@@ -41,6 +41,74 @@ must start on the same sample. The group loops without a seam, and goes out as *
 From the DSP Modules Audit of 2026-12-13 (2026|59), item 2.11
 ([XTM.WBSps.ca#134](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/134)).
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+### PL800 Loop Player
+
+#### What it is for
+
+The PL800 starts up to eight sound files on the same sample and repeats them as one group. Use it for crowd beds, walk-in music or stems that must stay together.
+
+#### How it works
+
+Each of the eight rows holds one file with 1 to 16 channels. The rows fill one flow of 16 channels from top to bottom, at 48 kHz, and the numbers beside a row show its channels. The Audio Tap plays the group. A shorter file repeats under the longest one, and the loop has no gap. The Tap keeps the rows after a restart.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Top screw** | Reads the folder Music/Loops again. |
+| 2 | **Eye** | Shows the level of the channels as a picture. |
+| 3 | **Row screens 1 to 8** | Show the file of each row. A click opens the list with EMPTY, the folders and the files. The name is green while it plays. |
+| 4 | **Channel numbers** | Show which channels of the flow the file takes. |
+| 5 | **Time screen** | Shows the time of the group and its length. |
+| 6 | **PLAY** | Starts all files from their first sample. Push it again to stop. It is lit while the group plays. |
+| 7 | **LOOP** | Repeats the group. It is in at the start. Put it out while the group plays, and the group stops at the end of this pass. |
+
+#### How to play a crowd bed
+
+1. Copy the files into the folder Music/Loops.
+2. Push the top screw.
+3. Click the screen of row 1 and pick the file.
+4. Make sure that LOOP is lit.
+5. Push PLAY.
+
+**Result:** The bed plays without a gap until you stop it.
+
+#### How to start a set of stems together
+
+1. Put the stems in one folder inside Music/Loops.
+2. Push the top screw.
+3. Click the screen of row 1 and pick the folder.
+4. Read the channel numbers beside the rows.
+5. Push PLAY and set the levels in your mixer.
+
+**Result:** The stems fill the rows in the order of their names and start on one sample.
+
+#### How to end a loop at the end of the music
+
+1. Push LOOP while the group plays, so that it goes dark.
+2. Let the group play to its end.
+
+**Result:** The group stops by itself at the end of the pass.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| A row does not play, and its channels do not show. | The rows above it already use the 16 channels. | Set a row above it to EMPTY, or move the file to another PL800. |
+| Voices count numbers when you did not pick a file. | PL800 1 and PL800 2 hold counting voices at the start. | Pick your own files, or set the rows to EMPTY. |
+| A new file is not in the list. | The Tap did not read the folder again. | Push the top screw. |
+| The face is dark and nothing moves. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+
+#### Good to know
+
+- The bucket CARTS has five PL800 modules. Each one has its own flow.
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->

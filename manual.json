@@ -1,0 +1,60 @@
+{
+  "modules": [
+    {
+      "model": "PL800",
+      "name": "Loop Player",
+      "purpose": "The PL800 starts up to eight sound files on the same sample and repeats them as one group. Use it for crowd beds, walk-in music or stems that must stay together.",
+      "works": "Each of the eight rows holds one file with 1 to 16 channels. The rows fill one flow of 16 channels from top to bottom, at 48 kHz, and the numbers beside a row show its channels. The Audio Tap plays the group. A shorter file repeats under the longest one, and the loop has no gap. The Tap keeps the rows after a restart.",
+      "controls": [
+        {"name": "Top screw", "does": "Reads the folder Music/Loops again.", "match": ["RESCAN the loop library"]},
+        {"name": "Eye", "does": "Shows the level of the channels as a picture.", "match": ["[data-pl8-eye]"]},
+        {"name": "Row screens 1 to 8", "does": "Show the file of each row. A click opens the list with EMPTY, the folders and the files. The name is green while it plays.", "match": ["[data-pl8-pick]"]},
+        {"name": "Channel numbers", "does": "Show which channels of the flow the file takes.", "match": [".pl8-ch"]},
+        {"name": "Time screen", "does": "Shows the time of the group and its length.", "match": ["[data-pl8-time]"]},
+        {"name": "PLAY", "does": "Starts all files from their first sample. Push it again to stop. It is lit while the group plays.", "match": ["[data-pl8-play]"]},
+        {"name": "LOOP", "does": "Repeats the group. It is in at the start. Put it out while the group plays, and the group stops at the end of this pass.", "match": ["[data-pl8-loop]"]}
+      ],
+      "tasks": [
+        {
+          "title": "play a crowd bed",
+          "steps": [
+            "Copy the files into the folder Music/Loops.",
+            "Push the top screw.",
+            "Click the screen of row 1 and pick the file.",
+            "Make sure that LOOP is lit.",
+            "Push PLAY."
+          ],
+          "result": "The bed plays without a gap until you stop it."
+        },
+        {
+          "title": "start a set of stems together",
+          "steps": [
+            "Put the stems in one folder inside Music/Loops.",
+            "Push the top screw.",
+            "Click the screen of row 1 and pick the folder.",
+            "Read the channel numbers beside the rows.",
+            "Push PLAY and set the levels in your mixer."
+          ],
+          "result": "The stems fill the rows in the order of their names and start on one sample."
+        },
+        {
+          "title": "end a loop at the end of the music",
+          "steps": [
+            "Push LOOP while the group plays, so that it goes dark.",
+            "Let the group play to its end."
+          ],
+          "result": "The group stops by itself at the end of the pass."
+        }
+      ],
+      "faults": [
+        {"sign": "A row does not play, and its channels do not show.", "cause": "The rows above it already use the 16 channels.", "remedy": "Set a row above it to EMPTY, or move the file to another PL800."},
+        {"sign": "Voices count numbers when you did not pick a file.", "cause": "PL800 1 and PL800 2 hold counting voices at the start.", "remedy": "Pick your own files, or set the rows to EMPTY."},
+        {"sign": "A new file is not in the list.", "cause": "The Tap did not read the folder again.", "remedy": "Push the top screw."},
+        {"sign": "The face is dark and nothing moves.", "cause": "The Audio Tap does not run on this computer.", "remedy": "Start the Ward-Beck Audio Tap."}
+      ],
+      "notes": [
+        "The bucket CARTS has five PL800 modules. Each one has its own flow."
+      ]
+    }
+  ]
+}
