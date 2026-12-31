@@ -46,7 +46,7 @@ fn put(player: &mut Player, row_index: usize, track: String, audio: Option<Arc<W
 
 /// A single play of two files, a loop of two, and one that starts by itself.
 fn rack(folder: &str, start: u64) -> State {
-    let mut state = State { library_folder: Default::default(), library: Vec::new(), players: Default::default(), error: String::new(), autoplay: Default::default() };
+    let mut state = State { library_folder: Default::default(), library: Vec::new(), players: Default::default(), error: String::new(), autoplay: Default::default(), references: Default::default() };
     put(&mut state.players[0], 0, format!("{folder}/short.wav"), noise(2, 700));
     put(&mut state.players[0], 1, format!("{folder}/longest.wav"), noise(6, 2_000));
     state.players[0].group.play(start + 100, false);
@@ -141,4 +141,23 @@ fn each_way_that_a_row_ends_is_told() {
     let fifth = pass(&mut state);
     assert_eq!(names(&fifth), [(Event::Ended, "short.wav".into(), 2_000), (Event::Ended, "longest.wav".into(), 2_000)]);
     assert_eq!(fifth[1].until, second * 1_000_000_000 + 2_100 * 1_000_000_000 / 48_000);
+}
+
+#[test]
+fn a_row_whose_file_moves_while_it_plays_is_one_airing() {
+    told("moves");
+    let mut cursor = 48_000_000u64;
+    let mut state = rack("moves", cursor);
+    let mut hook = Watch::new();
+    let mut pass = |state: &mut State| {
+        render_players(state, &mut hook, cursor, 480, &mut silence(480));
+        cursor += 480;
+        told("moves").into_iter().filter(|note| note.item.as_str().ends_with("bed.wav")).map(|note| (note.event, note.item.as_str().to_string(), note.played_samples)).collect::<Vec<_>>()
+    };
+    assert_eq!(pass(&mut state), [(Event::Started, "moves/bed.wav".into(), 0)]);
+    crate::store::rename_tracks(&mut state, &std::collections::BTreeMap::from([("moves/bed.wav".to_string(), "moves/new/bed.wav".to_string())]));
+    assert_eq!(state.players[1].rows[0].track, "moves/new/bed.wav");
+    assert_eq!(pass(&mut state), [], "it plays on");
+    state.players[1].group.stop();
+    assert_eq!(pass(&mut state), [(Event::Stopped, "moves/bed.wav".into(), 960)]);
 }
